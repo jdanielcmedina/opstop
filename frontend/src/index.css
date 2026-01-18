@@ -1,0 +1,190 @@
+/* Leaflet CSS - must be before @tailwind */
+@import 'leaflet/dist/leaflet.css';
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 10% 12%;
+    --foreground: 0 0% 96%;
+    --card: 210 10% 12%;
+    --card-foreground: 0 0% 96%;
+    --popover: 210 10% 12%;
+    --popover-foreground: 0 0% 96%;
+    --primary: 0 76% 56%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 210 10% 18%;
+    --secondary-foreground: 0 0% 96%;
+    --muted: 210 10% 18%;
+    --muted-foreground: 0 0% 70%;
+    --accent: 151 100% 45%;
+    --accent-foreground: 0 0% 10%;
+    --destructive: 0 76% 48%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 210 10% 22%;
+    --input: 210 10% 22%;
+    --ring: 0 76% 56%;
+    --radius: 0.5rem;
+  }
+  
+  .light {
+    --background: 0 0% 100%;
+    --foreground: 210 10% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 210 10% 15%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 210 10% 15%;
+    --primary: 0 76% 56%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 210 20% 96%;
+    --secondary-foreground: 210 10% 15%;
+    --muted: 210 20% 96%;
+    --muted-foreground: 210 10% 40%;
+    --accent: 151 100% 40%;
+    --accent-foreground: 0 0% 10%;
+    --destructive: 0 76% 50%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 210 16% 90%;
+    --input: 210 16% 90%;
+    --ring: 0 76% 56%;
+  }
+  
+  .dark {
+    --background: 210 10% 12%;
+    --foreground: 0 0% 96%;
+    --card: 210 10% 12%;
+    --card-foreground: 0 0% 96%;
+    --popover: 210 10% 12%;
+    --popover-foreground: 0 0% 96%;
+    --primary: 0 76% 56%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 210 10% 18%;
+    --secondary-foreground: 0 0% 96%;
+    --muted: 210 10% 18%;
+    --muted-foreground: 0 0% 70%;
+    --accent: 151 100% 45%;
+    --accent-foreground: 0 0% 10%;
+    --destructive: 0 76% 48%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 210 10% 22%;
+    --input: 210 10% 22%;
+    --ring: 0 76% 56%;
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -ms-text-size-adjust: 100%;
+  touch-action: manipulation;
+  overflow-x: hidden;
+  width: 100%;
+  max-width: 100vw;
+}
+
+@layer base {
+  * {
+    border-color: hsl(var(--border));
+    -webkit-tap-highlight-color: transparent;
+  }
+  
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    -webkit-overflow-scrolling: touch;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+  
+  input, textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  
+  #root {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh; /* Dynamic viewport height for mobile */
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    position: relative;
+  }
+}
+
+.brand-logo {
+  font-family: 'Orbitron', 'Segoe UI', sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.custom-popup .leaflet-popup-content-wrapper {
+  background: hsl(var(--card)) !important;
+  color: hsl(var(--foreground)) !important;
+  border-radius: 12px !important;
+  border: 1px solid hsl(var(--border)) !important;
+}
+
+.custom-popup .leaflet-popup-tip {
+  background: hsl(var(--card)) !important;
+}
+
+.leaflet-container {
+  background: hsl(var(--muted)) !important;
+  font-family: inherit;
+}
+
+.dark .leaflet-container {
+  background: rgb(15, 23, 42) !important;
+}
+
+.light .leaflet-container {
+  background: #f0f4f8 !important;
+}
+
+/* Mobile app-like styles */
+.safe-area-top {
+  padding-top: max(env(safe-area-inset-top), 0px);
+}
+
+.safe-area-bottom {
+  margin-bottom: max(env(safe-area-inset-bottom), 0px);
+  padding-bottom: max(env(safe-area-inset-bottom), 0px);
+}
+
+/* Ensure safe area insets work on iOS */
+@supports (padding: max(0px)) {
+  .safe-area-top {
+    padding-top: max(env(safe-area-inset-top), 20px);
+  }
+}
+
+/* Improve mobile touch targets */
+@media (max-width: 640px) {
+  button, a {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
