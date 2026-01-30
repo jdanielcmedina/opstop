@@ -26,6 +26,7 @@ CREATE INDEX idx_ads_isActive ON ads(isActive);
 CREATE TABLE users (
   id SERIAL PRIMARY KEY,
   email VARCHAR(255) NOT NULL UNIQUE,
+  name VARCHAR(255),
   username VARCHAR(50) NOT NULL,
   password VARCHAR(255),
   avatar VARCHAR(500),
@@ -35,6 +36,9 @@ CREATE TABLE users (
   role VARCHAR(20) DEFAULT 'user',
   subscriptionPlan VARCHAR(20) DEFAULT 'free',
   isAuthorityAgent BOOLEAN DEFAULT FALSE,
+  authorityType VARCHAR(10), -- 'GNR', 'PSP', 'PJ'
+  website VARCHAR(500),
+  facebook VARCHAR(500),
   favoriteDistricts TEXT,
   createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
