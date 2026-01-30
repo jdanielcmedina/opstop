@@ -1,0 +1,13 @@
+# Allow directory listing for index.html
+DirectoryIndex index.html index.php
+
+RewriteEngine On
+
+# If request is for a file or directory that exists, serve it
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# For API requests (not root directory access), route to index.php
+RewriteCond %{REQUEST_URI} !^/api/?$
+RewriteRule ^(.*)$ index.php [QSA,L]
