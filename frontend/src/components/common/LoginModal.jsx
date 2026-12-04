@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -245,6 +246,11 @@ export default function LoginModal({ open, onOpenChange, onSuccess }) {
               </div>
               <span className="text-xl font-extrabold text-foreground brand-logo">OPSTOP</span>
             </DialogTitle>
+            <DialogDescription>
+              {isLogin
+                ? 'Entra na OPSTOP para ver e partilhar alertas de trânsito.'
+                : 'Cria a tua conta OPSTOP para aceder ao feed e ao mapa.'}
+            </DialogDescription>
           </DialogHeader>
 
           {showForgotPassword ? (

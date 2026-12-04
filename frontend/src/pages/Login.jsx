@@ -58,7 +58,9 @@ export default function Login() {
         setError(response.data.error?.message || 'Erro ao fazer login');
       }
     } catch (error) {
-      console.error('Login error:', error);
+      if (error.response?.status !== 401) {
+        console.error('Login error:', error);
+      }
       const errorMessage = error.response?.data?.error?.message || 
                           error.message || 
                           'Erro ao fazer login. Verifica as credenciais.';
