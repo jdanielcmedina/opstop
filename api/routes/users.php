@@ -100,9 +100,22 @@ function opstop_user_payload($database, $user, $includeEmail = true) {
 
 if (!function_exists('opstop_require_admin')) {
 function opstop_require_admin($user) {
-    if (!$user || $user['role'] !== 'admin') {
+    if (!$user || ($user['role'] ?? '') !== 'admin') {
         jsonResponse(['error' => 'Forbidden'], 403);
     }
+}
+}
+
+if (!function_exists('opstop_owner_email')) {
+function opstop_owner_email(): string {
+    return strtolower(trim((string) (defined('OPSTOP_OWNER_EMAIL') ? OPSTOP_OWNER_EMAIL : (getenv('OPSTOP_OWNER_EMAIL') ?: 'jdanielcmedina@gmail.com'))));
+}
+}
+
+if (!function_exists('opstop_is_owner_account')) {
+function opstop_is_owner_account(array $user): bool {
+    $email = strtolower(trim((string) ($user['email'] ?? '')));
+    return $email !== '' && $email === opstop_owner_email();
 }
 }
 
@@ -254,12 +267,19 @@ if ($path === '/users' && $method === 'GET') {
     jsonResponse(['success' => true, 'total' => $total, 'users' => $users]);
 }
 
-// Get user profile by email (query string, legacy)
-if ($path === '/users/by-email' && $method === 'GET') {
+// Lookup by email — admin only (prevents public email enumeration / lists)
+if (($path === '/users/by-email' && $method === 'GET') || (preg_match('#^/users/email/(.+)$#', $path, $matches) && $method === 'GET')) {
     $routeHandled = true;
 
-    $email = trim((string)($queryParams['email'] ?? ''));
-    if ($email === '') {
+    $currentUser = getCurrentUser($database);
+    opstop_require_admin($currentUser);
+
+    $email = $path === '/users/by-email'
+        ? trim((string) ($queryParams['email'] ?? ''))
+        : strtolower(trim(rawurldecode($matches[1] ?? '')));
+    $email = strtolower($email);
+
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         jsonResponse(['error' => 'Email is required'], 400);
     }
 
@@ -268,20 +288,7 @@ if ($path === '/users/by-email' && $method === 'GET') {
         jsonResponse(['error' => 'User not found'], 404);
     }
 
-    jsonResponse(['success' => true, 'user' => opstop_user_payload($database, $user, false)]);
-}
-
-// Get user profile by email (REST style, used by the live frontend)
-if (preg_match('#^/users/email/(.+)$#', $path, $matches) && $method === 'GET') {
-    $routeHandled = true;
-
-    $email = rawurldecode($matches[1]);
-    $user = $database->get('users', '*', ['email' => $email]);
-    if (!$user) {
-        jsonResponse(['error' => 'User not found'], 404);
-    }
-
-    jsonResponse(['success' => true, 'user' => opstop_user_payload($database, $user, false)]);
+    jsonResponse(['success' => true, 'user' => opstop_user_payload($database, $user, true)]);
 }
 
 // Get user profile by ID
@@ -314,6 +321,19 @@ if (preg_match('#^/users/([A-Za-z0-9_-]+)$#', $path, $matches) && in_array($meth
         jsonResponse(['error' => 'User not found'], 404);
     }
 
+    // Owner / primary admin account cannot be demoted, banned, or have email strategy changed via API
+    if (opstop_is_owner_account($target)) {
+        if (isset($body['role']) && $body['role'] !== 'admin') {
+            jsonResponse(['error' => 'A conta principal de administração não pode ser despromovida.'], 403);
+        }
+        if (!empty($body['is_banned'])) {
+            jsonResponse(['error' => 'A conta principal de administração não pode ser banida.'], 403);
+        }
+        if (isset($body['email'])) {
+            jsonResponse(['error' => 'O email de acesso da conta principal não pode ser alterado por esta API.'], 403);
+        }
+    }
+
     $updateData = [];
     if (isset($body['role'])) {
         if (!in_array($body['role'], ['user', 'moderator', 'admin'], true)) {
@@ -330,6 +350,8 @@ if (preg_match('#^/users/([A-Za-z0-9_-]+)$#', $path, $matches) && in_array($meth
     if (isset($body['ban_reason'])) {
         $updateData['ban_reason'] = $body['ban_reason'];
     }
+    // Never allow email changes through admin user update
+    unset($body['email']);
     if (isset($body['subscription_status'])) {
         if (!in_array($body['subscription_status'], ['free', 'plus', 'premium'], true)) {
             jsonResponse(['error' => 'Invalid subscription_status'], 400);
@@ -364,9 +386,12 @@ if (preg_match('#^/users/([A-Za-z0-9_-]+)$#', $path, $matches) && $method === 'D
         jsonResponse(['error' => 'You cannot delete your own account'], 400);
     }
 
-    $target = $database->get('users', 'id', ['id' => $matches[1]]);
+    $target = $database->get('users', '*', ['id' => $matches[1]]);
     if (!$target) {
         jsonResponse(['error' => 'User not found'], 404);
+    }
+    if (opstop_is_owner_account($target)) {
+        jsonResponse(['error' => 'A conta principal de administração não pode ser removida.'], 403);
     }
 
     $database->update('users', [
@@ -383,6 +408,15 @@ if ($path === '/users/me' && $method === 'DELETE') {
     $user = getCurrentUser($database);
     if (!$user) {
         jsonResponse(['error' => ['message' => 'Unauthorized', 'code' => 'UNAUTHORIZED']], 401);
+    }
+    if (opstop_is_owner_account($user)) {
+        jsonResponse([
+            'success' => false,
+            'error' => [
+                'message' => 'A conta principal de administração não pode ser eliminada por esta via.',
+                'code' => 'OWNER_PROTECTED'
+            ]
+        ], 403);
     }
     $uid = $user['id'];
     try {

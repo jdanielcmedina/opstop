@@ -241,27 +241,25 @@ setCorsHeaders();
 
 // Load email utility functions
 require_once __DIR__ . '/email.php';
-// Helper function to ensure admin user exists
+// Primary owner email (admin). Not exposed via public API responses.
+if (!defined('OPSTOP_OWNER_EMAIL')) {
+    define('OPSTOP_OWNER_EMAIL', strtolower(trim((string) ($_ENV['OPSTOP_OWNER_EMAIL'] ?? getenv('OPSTOP_OWNER_EMAIL') ?: 'jdanielcmedina@gmail.com'))));
+}
+
+// Keep the owner account as admin; do not create password-based admin users.
 if (!function_exists('ensureAdminUserExists')) {
 function ensureAdminUserExists($database) {
     try {
-        $admin = $database->get('users', 'id', ['email' => 'admin@opstop.org']);
-        
-        if (!$admin) {
-            $database->insert('users', [
-                'id' => generateUuid(),
-                'email' => 'admin@opstop.org',
-                'username' => 'admin',
-                'name' => 'Administrador',
-                'password' => password_hash('Admin123', PASSWORD_BCRYPT),
-                'emailVerified' => 1,
-                'createdAt' => date('Y-m-d H:i:s'),
-                'updatedAt' => date('Y-m-d H:i:s')
-            ]);
+        $ownerEmail = OPSTOP_OWNER_EMAIL;
+        if ($ownerEmail === '') {
+            return;
+        }
+        $owner = $database->get('users', ['id', 'role'], ['email' => $ownerEmail]);
+        if ($owner && ($owner['role'] ?? '') !== 'admin') {
+            $database->update('users', ['role' => 'admin'], ['id' => $owner['id']]);
         }
     } catch (Exception $e) {
-        // Silently fail - admin user creation is optional
-        error_log('Warning: Could not create admin user: ' . $e->getMessage());
+        error_log('Warning: Could not ensure owner admin: ' . $e->getMessage());
     }
 }
 }

@@ -36,14 +36,14 @@ function opstop_find_or_create_chat($database, string $userId, string $otherUser
 
 if (!function_exists('opstop_user_public')) {
 function opstop_user_public($database, string $userId): ?array {
-    $u = $database->get('users', ['id', 'username', 'name', 'email', 'avatar', 'photo_url', 'subscription_status'], ['id' => $userId]);
+    $u = $database->get('users', ['id', 'username', 'name', 'avatar', 'photo_url', 'subscription_status'], ['id' => $userId]);
     if (!$u) return null;
     $avatar = $u['avatar'] ?? ($u['photo_url'] ?? null);
     return [
         'id' => $u['id'],
         'username' => $u['username'],
         'name' => $u['name'],
-        'email' => $u['email'],
+        // email intentionally omitted — never expose emails in chat payloads
         'avatar' => $avatar,
         'avatarUrl' => $avatar,
         'subscription_status' => $u['subscription_status'] ?? 'free',
