@@ -176,6 +176,26 @@ export default function Home() {
     }
   };
 
+  const handleDeletePost = async (postId) => {
+    if (!user) {
+      setShowLoginModal(true);
+      return;
+    }
+    try {
+      await api.delete(`/posts/${postId}`);
+      setPosts((prev) => prev.filter((p) => String(p.id || p.$id) !== String(postId)));
+      setReactionsMap((prev) => {
+        const next = { ...prev };
+        delete next[postId];
+        return next;
+      });
+    } catch (error) {
+      console.error('Error deleting post:', error);
+      alert(error.response?.data?.error || 'Não foi possível apagar a publicação.');
+      throw error;
+    }
+  };
+
   const handleReact = async (postId, reactionType) => {
     // Wait for auth to load
     if (authLoading) {
@@ -484,6 +504,7 @@ export default function Home() {
                                 }}
                                 user={user}
                                 currentUser={user || userProfile}
+                                onDelete={handleDeletePost}
                                 onCommentAdded={async () => {
                                   // Reload posts to get updated comment count
                                   await loadPosts();

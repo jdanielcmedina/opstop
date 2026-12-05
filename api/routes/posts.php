@@ -262,7 +262,7 @@ if ($path === '/posts' && $method === 'POST') {
 }
 
 // Get single post
-if (preg_match('/^\/posts\/([a-f0-9-]+)$/', $path, $matches) && $method === 'GET') {
+if (preg_match('/^\/posts\/([A-Za-z0-9_-]+)$/', $path, $matches) && $method === 'GET') {
     $routeHandled = true;
     $postId = $matches[1];
     
@@ -315,7 +315,7 @@ if (preg_match('/^\/posts\/([a-f0-9-]+)$/', $path, $matches) && $method === 'GET
 }
 
 // Update post
-if (preg_match('/^\/posts\/([a-f0-9-]+)$/', $path, $matches) && $method === 'PUT') {
+if (preg_match('/^\/posts\/([A-Za-z0-9_-]+)$/', $path, $matches) && $method === 'PUT') {
     $routeHandled = true;
     $postId = $matches[1];
     
@@ -442,7 +442,7 @@ if (preg_match('/^\/posts\/([a-f0-9-]+)$/', $path, $matches) && $method === 'PUT
 }
 
 // Delete post
-if (preg_match('/^\/posts\/([a-f0-9-]+)$/', $path, $matches) && $method === 'DELETE') {
+if (preg_match('/^\/posts\/([A-Za-z0-9_-]+)$/', $path, $matches) && $method === 'DELETE') {
     $routeHandled = true;
     $postId = $matches[1];
     

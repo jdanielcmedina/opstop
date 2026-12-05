@@ -10,6 +10,7 @@ import Profile from '@/pages/Profile';
 import Settings from '@/pages/Settings';
 import Messages from '@/pages/Messages';
 import Subscription from '@/pages/Subscription';
+import Admin from '@/pages/Admin';
 
 function App() {
   return (
@@ -26,6 +27,8 @@ function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/messages" element={<Messages />} />
             <Route path="/subscription" element={<Subscription />} />
+            <Route path="/admin" element={<Admin />} />
+            <Route path="/moderation" element={<Navigate to="/admin" replace />} />
             <Route path="/premium" element={<Navigate to="/subscription" replace />} />
             {/* Legacy password routes → login */}
             <Route path="/reset-password" element={<Navigate to="/login" replace />} />
