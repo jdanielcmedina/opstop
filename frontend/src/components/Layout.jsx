@@ -4,7 +4,7 @@ import CookieBanner from '@/components/common/CookieBanner';
 
 export default function Layout({ children }) {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="app-shell min-h-[100dvh] bg-background relative">
       <style>{`
         .scrollbar-hide::-webkit-scrollbar {
           display: none;

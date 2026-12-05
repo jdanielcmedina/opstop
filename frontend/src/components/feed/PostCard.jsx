@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ThumbsUp, ThumbsDown, MessageCircle, MapPin, Clock, ChevronDown, ChevronUp, Shield, AlertTriangle, Car, Construction, MoreHorizontal } from 'lucide-react';
+import { ThumbsUp, ThumbsDown, MessageCircle, MapPin, Clock, ChevronDown, ChevronUp, Shield, AlertTriangle, Car, Construction, MoreHorizontal, Trash2, Loader2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { API_BASE_URL } from '@/config/api';
 import { Badge } from '@/components/ui/badge';
@@ -30,7 +30,8 @@ export default function PostCard({
   onViewProfile,
   user,
   currentUser,
-  onCommentAdded
+  onCommentAdded,
+  onDelete,
 }) {
   // Always get current values from reactions prop (backend data)
   const userReaction = reactions?.userReaction || null;
@@ -54,6 +55,25 @@ export default function PostCard({
   }, [reactions, post.id, post.commentCount, post.comments]);
   const [showMediaViewer, setShowMediaViewer] = useState(false);
   const [mediaViewerIndex, setMediaViewerIndex] = useState(0);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const me = currentUser || user;
+  const myId = me?.id || me?.$id;
+  const role = (me?.role || '').toLowerCase();
+  const canDelete =
+    !!myId &&
+    (String(post.userId) === String(myId) || role === 'admin' || role === 'moderator');
+
+  const handleDelete = async () => {
+    if (!onDelete || isDeleting) return;
+    if (!confirm('Apagar esta publicação? Esta ação não se pode anular.')) return;
+    setIsDeleting(true);
+    try {
+      await onDelete(post.id || post.$id);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   // Normalize imageUrl to mediaUrls array for consistent handling
   const mediaUrls = post.mediaUrls || (post.imageUrl ? [post.imageUrl] : []);
@@ -158,7 +178,18 @@ export default function PostCard({
                 <Icon className="h-3.5 w-3.5" />
                 {category.label.toUpperCase()}
               </Badge>
-              {user && (
+              {canDelete && (
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={isDeleting}
+                  title="Apagar publicação"
+                  className="p-2 rounded-lg text-destructive hover:bg-destructive/10 focus:outline-none focus:ring-2 focus:ring-destructive/40 disabled:opacity-50"
+                >
+                  {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                </button>
+              )}
+              {user && String(post.userId) !== String(myId) && (
                 <ReportButton 
                   targetType="post" 
                   targetId={post.id || post.$id} 

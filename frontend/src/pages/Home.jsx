@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
@@ -172,6 +173,26 @@ export default function Home() {
       console.error('Error loading posts:', error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleDeletePost = async (postId) => {
+    if (!user) {
+      setShowLoginModal(true);
+      return;
+    }
+    try {
+      await api.delete(`/posts/${postId}`);
+      setPosts((prev) => prev.filter((p) => String(p.id || p.$id) !== String(postId)));
+      setReactionsMap((prev) => {
+        const next = { ...prev };
+        delete next[postId];
+        return next;
+      });
+    } catch (error) {
+      console.error('Error deleting post:', error);
+      alert(error.response?.data?.error || 'Não foi possível apagar a publicação.');
+      throw error;
     }
   };
 
@@ -393,14 +414,23 @@ export default function Home() {
                   Junta-te à comunidade e recebe alertas úteis antes de sair de casa.
                   Só utilizadores registados podem aceder ao feed.
                 </p>
-                <Button
-                  onClick={() => setShowLoginModal(true)}
-                  className="h-12 px-8 bg-primary text-primary-foreground hover:bg-primary/90 text-base font-semibold"
-                >
-                  <span>Entrar</span>
-                  <span className="opacity-50 mx-2">ou</span>
-                  <span>Registar</span>
-                </Button>
+                <div className="flex flex-col sm:flex-row items-center gap-3">
+                  <Button
+                    onClick={() => setShowLoginModal(true)}
+                    className="h-12 px-8 bg-primary text-primary-foreground hover:bg-primary/90 text-base font-semibold"
+                  >
+                    <span>Entrar</span>
+                    <span className="opacity-50 mx-2">ou</span>
+                    <span>Registar</span>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="h-12 px-8 text-base font-semibold bg-background/40 border-border text-foreground hover:bg-background/60"
+                  >
+                    <Link to="/map">Ver mapa</Link>
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
@@ -474,6 +504,7 @@ export default function Home() {
                                 }}
                                 user={user}
                                 currentUser={user || userProfile}
+                                onDelete={handleDeletePost}
                                 onCommentAdded={async () => {
                                   // Reload posts to get updated comment count
                                   await loadPosts();

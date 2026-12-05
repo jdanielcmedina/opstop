@@ -1,5 +1,5 @@
 import React from 'react';
-import { RefreshCw, List, Map as MapIcon, Sun, Moon, MessageCircle } from 'lucide-react';
+import { RefreshCw, List, Map as MapIcon, Sun, Moon, MessageCircle, Shield } from 'lucide-react';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { API_BASE_URL } from '@/config/api';
@@ -16,6 +16,8 @@ export default function Header({ user, userProfile, viewMode, onViewModeChange, 
   const mergedUser = user ? { ...user, ...userProfile } : userProfile;
   // Check if user is authenticated (has id or email)
   const isAuthenticated = mergedUser && ((mergedUser.id || mergedUser.$id) || mergedUser.email);
+  const role = (mergedUser?.role || '').toLowerCase();
+  const isStaff = role === 'admin' || role === 'moderator';
   const username = mergedUser?.username || mergedUser?.name || mergedUser?.email?.split('@')[0] || 'U';
   // Construct avatar URL - if it's a local upload, add API_BASE_URL prefix
   const avatarUrl = mergedUser?.avatarUrl 
@@ -60,11 +62,10 @@ export default function Header({ user, userProfile, viewMode, onViewModeChange, 
               <RefreshCw className="h-5 w-5 text-muted-foreground" />
             </button>
 
-            {/* Messages - Only show if authenticated */}
             {isAuthenticated && (
               <button
                 onClick={() => window.location.href = '/messages'}
-                className="hidden sm:flex relative p-2 hover:bg-muted rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary/50"
+                className="relative p-2 hover:bg-muted rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary/50"
                 title="Mensagens"
               >
                 <MessageCircle className="h-5 w-5 text-muted-foreground" />
@@ -155,6 +156,21 @@ export default function Header({ user, userProfile, viewMode, onViewModeChange, 
                     onClick={() => window.location.href = '/settings'}
                   >
                     Definições
+                  </DropdownMenuItem>
+                  {isStaff && (
+                    <DropdownMenuItem
+                      className="text-foreground cursor-pointer focus:bg-muted"
+                      onClick={() => window.location.href = '/admin'}
+                    >
+                      <Shield className="h-4 w-4 mr-2" />
+                      Painel Admin
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem 
+                    className="text-foreground cursor-pointer focus:bg-muted"
+                    onClick={() => window.location.href = '/subscription'}
+                  >
+                    Planos Premium
                   </DropdownMenuItem>
                   <DropdownMenuItem 
                     className="text-destructive cursor-pointer focus:bg-destructive/10" 

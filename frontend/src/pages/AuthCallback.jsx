@@ -5,15 +5,27 @@ import api from '@/config/api';
 import { storage } from '@/utils/storage';
 import { useAuth } from '@/hooks/useAuth';
 
+function decodeJwtPayload(token) {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+}
+
 export default function AuthCallback() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { checkAuth } = useAuth();
-  const [status, setStatus] = useState('loading'); // loading, success, error
+  const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
 
   useEffect(() => {
     const token = searchParams.get('token');
+    const email = searchParams.get('email') || '';
 
     if (!token) {
       setStatus('error');
@@ -23,69 +35,52 @@ export default function AuthCallback() {
 
     const completeAuth = async () => {
       try {
-        // Check if token is a JWT (has 3 parts separated by dots)
-        // JWT format: header.payload.signature
-        const isJWT = token.split('.').length === 3;
+        const payload = decodeJwtPayload(token);
+        const isMagic = payload?.typ === 'magic';
+        const isSessionJwt = token.split('.').length === 3 && !isMagic;
 
-        if (isJWT) {
-          // Token is already a JWT (from Google OAuth or direct auth)
-          // Store it directly and verify with backend
+        if (isSessionJwt) {
           localStorage.setItem('auth_token', token);
-
-          // Verify token and get user data
           const response = await api.get('/auth/check');
-          
           if (!response.data.success || !response.data.authenticated) {
             throw new Error('Token inválido ou expirado.');
           }
-
-          // Store user data
           if (response.data.user) {
             storage.setUser(response.data.user);
             storage.setUserProfile(response.data.user);
           }
-
-          // Update auth state
           await checkAuth();
-
           setStatus('success');
-
-          // Redirect to home after a short delay
-          setTimeout(() => {
-            navigate('/');
-          }, 1500);
-        } else {
-          // Token is a magic link token, validate with backend
-          const response = await api.get(`/auth/verify-magic-link?token=${token}`);
-
-          if (!response.data.success) {
-            throw new Error(response.data.error?.message || 'Erro ao validar o link.');
-          }
-
-          const { token: sessionToken, user: userData } = response.data;
-
-          // Store JWT token
-          localStorage.setItem('auth_token', sessionToken);
-
-          // Store user data
-          storage.setUser(userData);
-          storage.setUserProfile(userData);
-
-          // Update auth state
-          await checkAuth();
-
-          setStatus('success');
-
-          // Redirect to home after a short delay
-          setTimeout(() => {
-            navigate('/');
-          }, 1500);
+          setTimeout(() => navigate('/'), 1200);
+          return;
         }
-      } catch (error) {
-        console.error('Auth callback error:', error);
+
+        // Magic link (signed JWT with typ=magic) or opaque token
+        const response = await api.post('/auth/magic-link/verify', {
+          token,
+          email: email || payload?.email || '',
+        });
+
+        if (!response.data.success || !response.data.token) {
+          throw new Error(response.data.error?.message || 'Erro ao validar o link.');
+        }
+
+        localStorage.setItem('auth_token', response.data.token);
+        if (response.data.user) {
+          storage.setUser(response.data.user);
+          storage.setUserProfile(response.data.user);
+        }
+        await checkAuth();
+        setStatus('success');
+        setTimeout(() => navigate('/'), 1200);
+      } catch (err) {
+        console.error('Auth callback error:', err);
         setStatus('error');
-        const errorMessage = error.response?.data?.error?.message || error.message || 'Erro ao completar autenticação.';
-        setError(errorMessage);
+        setError(
+          err.response?.data?.error?.message ||
+            err.message ||
+            'Não foi possível completar o login.'
+        );
       }
     };
 
@@ -99,12 +94,8 @@ export default function AuthCallback() {
           <>
             <Loader2 className="h-12 w-12 text-primary animate-spin mx-auto" />
             <div>
-              <h1 className="text-2xl font-bold text-foreground mb-2">
-                A completar autenticação...
-              </h1>
-              <p className="text-muted-foreground">
-                Por favor aguarda enquanto finalizamos o teu login.
-              </p>
+              <h1 className="text-2xl font-bold text-foreground mb-2">A completar autenticação...</h1>
+              <p className="text-muted-foreground">Aguarda enquanto validamos o teu magic link.</p>
             </div>
           </>
         )}
@@ -117,12 +108,8 @@ export default function AuthCallback() {
               </div>
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-foreground mb-2">
-                Autenticação bem-sucedida!
-              </h1>
-              <p className="text-muted-foreground">
-                Estamos a redirecionar-te...
-              </p>
+              <h1 className="text-2xl font-bold text-foreground mb-2">Autenticação bem-sucedida!</h1>
+              <p className="text-muted-foreground">A redirecionar...</p>
             </div>
           </>
         )}
@@ -135,17 +122,13 @@ export default function AuthCallback() {
               </div>
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-foreground mb-2">
-                Erro na Autenticação
-              </h1>
-              <p className="text-muted-foreground mb-4">
-                {error || 'Não foi possível completar o login. Por favor, tenta novamente.'}
-              </p>
+              <h1 className="text-2xl font-bold text-foreground mb-2">Erro na autenticação</h1>
+              <p className="text-muted-foreground mb-4">{error}</p>
               <button
-                onClick={() => navigate('/')}
+                onClick={() => navigate('/login')}
                 className="text-primary hover:text-primary/90 font-medium"
               >
-                Voltar à página inicial
+                Pedir novo link
               </button>
             </div>
           </>

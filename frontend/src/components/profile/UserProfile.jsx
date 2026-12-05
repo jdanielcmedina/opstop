@@ -49,16 +49,12 @@ export default function UserProfile({ userEmail, userId }) {
                           (userEmail && user?.email && userEmail.toLowerCase() === user.email.toLowerCase());
       
       if (isOwnProfile) {
-        // Use /users/me for own profile
         response = await api.get('/users/me');
       } else if (userId) {
-        // If userId is provided, use it (preferred method)
+        // Public profiles only by ID — never enumerate by email from the client
         response = await api.get(`/users/${userId}`);
-      } else if (userEmail) {
-        // Fallback to email lookup
-        response = await api.get(`/users/email/${encodeURIComponent(userEmail)}`);
       } else {
-        throw new Error('Email ou ID de utilizador é necessário');
+        throw new Error('ID de utilizador é necessário para ver o perfil');
       }
       
       if (response.data.success && response.data.user) {
