@@ -26,10 +26,13 @@ const DialogContent = React.forwardRef(({ className, children, ...props }, ref) 
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        // Always bottom-sheet (mobile app feel), warm surface via --popover
-        "fixed left-0 right-0 bottom-0 z-50 grid w-full max-w-lg mx-auto gap-4 border border-border bg-popover text-popover-foreground shadow-2xl duration-200 rounded-t-2xl max-h-[92dvh] overflow-y-auto p-4",
+        // Mobile: bottom sheet · Desktop: centered modal
+        "fixed left-0 right-0 bottom-0 z-50 grid w-full gap-4 border border-border bg-popover text-popover-foreground shadow-2xl duration-200 rounded-t-2xl max-h-[92dvh] overflow-y-auto p-4",
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
+        "md:left-[50%] md:top-[50%] md:bottom-auto md:right-auto md:translate-x-[-50%] md:translate-y-[-50%] md:max-w-lg md:rounded-xl md:max-h-[90vh]",
+        "md:data-[state=closed]:slide-out-to-left-1/2 md:data-[state=closed]:slide-out-to-top-[48%] md:data-[state=open]:slide-in-from-left-1/2 md:data-[state=open]:slide-in-from-top-[48%]",
+        "md:data-[state=closed]:zoom-out-95 md:data-[state=open]:zoom-in-95",
         className
       )}
       {...props}

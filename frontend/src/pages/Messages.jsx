@@ -137,7 +137,7 @@ export default function Messages() {
   const showChat = !!selectedConversation;
 
   return (
-    <div className="min-h-[100dvh] bg-background flex flex-col max-w-lg mx-auto w-full">
+    <div className="min-h-[100dvh] bg-background flex flex-col w-full max-w-5xl mx-auto">
       <header className="sticky top-0 z-40 bg-background/95 backdrop-blur border-b border-border safe-area-top">
         <div className="px-3 py-3 flex items-center gap-3">
           <Button

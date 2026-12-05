@@ -184,7 +184,7 @@ export default function Settings() {
   if (!user) return null;
 
   return (
-    <div className="min-h-[100dvh] bg-background pb-24 max-w-lg mx-auto">
+    <div className="min-h-[100dvh] bg-background pb-24 max-w-3xl mx-auto w-full">
       <header className="sticky top-0 z-40 bg-background/95 backdrop-blur border-b border-border safe-area-top">
         <div className="px-4 py-3 flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>

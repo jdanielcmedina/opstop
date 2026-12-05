@@ -165,27 +165,10 @@ html {
   background: #f5f5f4 !important;
 }
 
-/* Mobile app shell */
+/* Full-bleed layout on desktop; mobile keeps native full width */
 .app-shell {
   width: 100%;
   min-height: 100dvh;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-@media (min-width: 768px) {
-  body {
-    background: #050505;
-  }
-  .light body,
-  body:has(.light) {
-    background: #e8e6e1;
-  }
-  .app-shell {
-    max-width: 430px;
-    box-shadow: 0 0 0 1px hsl(var(--border)), 0 25px 80px rgba(0,0,0,0.45);
-    background: hsl(var(--background));
-  }
 }
 
 .safe-area-top {

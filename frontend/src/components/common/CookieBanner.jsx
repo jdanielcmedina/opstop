@@ -56,7 +56,7 @@ export default function CookieBanner() {
             exit={{ y: 80, opacity: 0 }}
             className="fixed bottom-0 left-0 right-0 z-[60] bg-background border-t border-border shadow-2xl safe-area-bottom"
           >
-            <div className="max-w-lg mx-auto px-4 py-4 space-y-3">
+            <div className="max-w-3xl mx-auto px-4 py-4 space-y-3">
               <div className="flex items-start gap-3">
                 <div className="rounded-xl bg-primary/10 p-2 shrink-0">
                   <Cookie className="h-5 w-5 text-primary" />
