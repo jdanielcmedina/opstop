@@ -91,7 +91,7 @@ export default function LoginModal({ open, onOpenChange, onSuccess }) {
               <span className="text-xl font-extrabold text-foreground brand-logo">OPSTOP</span>
             </DialogTitle>
             <DialogDescription>
-              Entra só com magic link — sem password.
+              Acesso por magic link no email. Sem password e sem Google.
             </DialogDescription>
           </DialogHeader>
 
@@ -119,9 +119,11 @@ export default function LoginModal({ open, onOpenChange, onSuccess }) {
 
             {magicLinkSuccess ? (
               <div className="space-y-3">
-                <div className="bg-green-500/10 border border-green-500/30 text-green-400 text-sm p-3 rounded-lg">
+                <div className="bg-green-500/10 border border-green-500/30 text-green-600 dark:text-green-400 text-sm p-3 rounded-lg">
                   Enviámos um link para <strong className="text-foreground">{email}</strong>.
-                  Abre o email e clica para entrares — sem password.
+                  {isLogin
+                    ? ' Abre o email e clica no link para entrares.'
+                    : ' Confirma o link no email para ativares a conta. Sem confirmação, o registo não fica completo.'}
                 </div>
                 <Button
                   type="button"

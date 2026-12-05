@@ -59,7 +59,7 @@ export default function Login() {
         <div className="space-y-2">
           <h1 className="text-2xl font-bold text-foreground">Entrar na OPSTOP</h1>
           <p className="text-muted-foreground text-sm">
-            Sem password. Enviamos um magic link para o teu email.
+            Acesso por magic link. Sem password e sem Google.
           </p>
         </div>
 

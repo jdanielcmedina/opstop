@@ -8,11 +8,6 @@ function opstop_auth_with_avatar($user) {
 }
 }
 
-// Alias used by the live frontend
-if ($path === '/auth/forgot-password') {
-    $path = '/auth/password/reset-request';
-}
-
 // Auth routes
 
 // Check authentication status
@@ -125,7 +120,7 @@ function opstop_ensure_user_for_magic($database, string $email, string $username
         'concelho' => '',
         'residence_district' => '',
         'discovery_source' => '',
-        'terms_accepted_at' => date('Y-m-d H:i:s.v'),
+        'terms_accepted_at' => (new DateTimeImmutable('now'))->format('Y-m-d H:i:s.v'),
     ]);
 
     return $database->get('users', '*', ['id' => $userId]);
@@ -146,17 +141,33 @@ if ($path === '/auth/magic-link/request' && $method === 'POST') {
     }
 
     $existing = $database->get('users', 'id', ['email' => $email]);
-    if ($create && $existing) {
-        // Existing account — still send login magic link
-        $create = false;
-    }
-    if (!$create && !$existing) {
-        // Auto-create on first magic link so zero-password signup works from "Entrar"
-        $create = true;
-    }
 
-    if ($create && $username === '') {
-        $username = explode('@', $email)[0] ?? 'user';
+    if ($create) {
+        // Register: account is only created when the magic link is confirmed
+        if ($existing) {
+            jsonResponse([
+                'success' => false,
+                'error' => [
+                    'message' => 'Já existe uma conta com este email. Usa Entrar para receber o link.',
+                    'code' => 'EMAIL_EXISTS'
+                ]
+            ], 409);
+        }
+        if ($username === '') {
+            $username = explode('@', $email)[0] ?? 'user';
+        }
+    } else {
+        // Login: only for existing accounts — never auto-create
+        if (!$existing) {
+            jsonResponse([
+                'success' => false,
+                'error' => [
+                    'message' => 'Não existe conta com este email. Regista-te e confirma o link no email.',
+                    'code' => 'USER_NOT_FOUND'
+                ]
+            ], 404);
+        }
+        $create = false;
     }
 
     $token = opstop_create_magic_token($email, $username, $create);
@@ -164,15 +175,20 @@ if ($path === '/auth/magic-link/request' && $method === 'POST') {
 
     $emailSent = sendMagicLinkEmail($email, $magicLinkUrl);
     if ($emailSent) {
-        error_log('[MAGIC_LINK_SENT] email=' . $email);
+        error_log('[MAGIC_LINK_SENT] email=' . $email . ' create=' . ($create ? '1' : '0'));
     } else {
         error_log('[MAGIC_LINK_FAILED] email=' . $email . ' link_logged_for_ops');
         error_log('[MAGIC_LINK_LOG] ' . $magicLinkUrl);
     }
 
+    $msg = $create
+        ? 'Enviámos um link de confirmação. Abre o email e confirma para ativares a conta.'
+        : 'Se o email for válido, enviámos um link de acesso. Verifica a caixa de entrada.';
+
     jsonResponse([
         'success' => true,
-        'message' => 'Se o email for válido, enviámos um link de acesso. Verifica a caixa de entrada.'
+        'message' => $msg,
+        'requiresConfirmation' => (bool) $create,
     ]);
 }
 
@@ -199,9 +215,12 @@ if ($path === '/auth/magic-link/verify' && ($method === 'POST' || $method === 'G
 
     $username = trim((string) ($decoded['username'] ?? ''));
     $create = !empty($decoded['create']);
-    $user = opstop_ensure_user_for_magic($database, $email, $username, true);
+    $user = opstop_ensure_user_for_magic($database, $email, $username, $create);
     if (!$user) {
-        jsonResponse(['success' => false, 'error' => ['message' => 'Não foi possível criar a sessão.', 'code' => 'USER_ERROR']], 500);
+        $msg = $create
+            ? 'Não foi possível criar a conta. Tenta novamente.'
+            : 'Conta não encontrada. Regista-te e confirma o link no email.';
+        jsonResponse(['success' => false, 'error' => ['message' => $msg, 'code' => 'USER_ERROR']], $create ? 500 : 404);
     }
 
     $jwtToken = generateToken($user['id'], $user['email'], $user['role'] ?? 'user');
@@ -231,146 +250,33 @@ if ($path === '/auth/logout' && $method === 'POST') {
     ]);
 }
 
-// Change password
-if ($path === '/auth/password/change' && $method === 'POST') {
+// Password endpoints removed — magic link only
+if (
+    $path === '/auth/password/change'
+    || $path === '/auth/password/reset-request'
+    || $path === '/auth/password/reset'
+    || $path === '/auth/forgot-password'
+) {
     $routeHandled = true;
-    
-    $user = getCurrentUser($database);
-    if (!$user) {
-        jsonResponse(['error' => 'Unauthorized'], 401);
-    }
-    
-    $currentPassword = $body['currentPassword'] ?? '';
-    $newPassword = $body['newPassword'] ?? '';
-    
-    if (empty($currentPassword) || empty($newPassword)) {
-        jsonResponse(['error' => 'Current password and new password are required'], 400);
-    }
-    
-    if (!password_verify($currentPassword, $user['password'])) {
-        jsonResponse(['error' => 'Current password is incorrect'], 401);
-    }
-    
-    if (strlen($newPassword) < 6) {
-        jsonResponse(['error' => 'New password must be at least 6 characters'], 400);
-    }
-    
-    $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
-    $database->update('users', ['password' => $hashedPassword], ['id' => $user['id']]);
-    
-    jsonResponse(['success' => true, 'message' => 'Password updated successfully']);
+    jsonResponse([
+        'success' => false,
+        'error' => [
+            'message' => 'A OPSTOP não usa passwords. Pede um magic link por email.',
+            'code' => 'PASSWORD_AUTH_DISABLED'
+        ]
+    ], 410);
 }
 
-// Request password reset
-if ($path === '/auth/password/reset-request' && $method === 'POST') {
+// Google OAuth removed
+if (
+    str_starts_with($path, '/auth/google')
+) {
     $routeHandled = true;
-    
-    $email = $body['email'] ?? '';
-    
-    if (empty($email)) {
-        jsonResponse(['error' => 'Email is required'], 400);
-    }
-    
-    $user = $database->get('users', '*', ['email' => $email]);
-    if (!$user) {
-        // For security, don't reveal if user exists
-        jsonResponse([
-            'success' => true,
-            'message' => 'Se a conta existe, foi enviado um link para resetar a password'
-        ]);
-    }
-    
-    // Generate reset token (valid for 1 hour)
-    $token = bin2hex(random_bytes(32));
-    $expiresAt = time() + 3600; // 1 hour
-    $tokenId = generateUuid();
-    
-    // Try to store in password_resets table
-    try {
-        $database->insert('password_resets', [
-            'id' => $tokenId,
-            'email' => $email,
-            'token' => $token,
-            'expires_at' => $expiresAt
-        ]);
-    } catch (Exception $e) {
-        error_log("[PASSWORD_RESET_WARNING] Could not store token in DB: " . $e->getMessage());
-    }
-    
-    $resetLink = FRONTEND_URL . '/auth/password-reset?token=' . urlencode($token) . '&email=' . urlencode($email);
-    
-    // Send email with reset link
-    if (!empty(SMTP_HOST) && !empty(SMTP_USER)) {
-        $emailSent = sendPasswordResetEmail($email, $resetLink);
-        if ($emailSent) {
-            error_log("[PASSWORD_RESET_SENT] Email sent to {$email}");
-        } else {
-            error_log("[PASSWORD_RESET_FAILED] Failed to send email to {$email}");
-        }
-    } else {
-        error_log("[PASSWORD_RESET_LOG] Link for testing: {$resetLink}");
-    }
-    
     jsonResponse([
-        'success' => true,
-        'message' => 'Se a conta existe, foi enviado um link para resetar a password'
-    ]);
-}
-
-// Reset password with token
-if ($path === '/auth/password/reset' && $method === 'POST') {
-    $routeHandled = true;
-    
-    $email = $body['email'] ?? '';
-    $token = $body['token'] ?? '';
-    $newPassword = $body['newPassword'] ?? '';
-    
-    if (empty($email) || empty($token) || empty($newPassword)) {
-        jsonResponse(['error' => 'Email, token and new password are required'], 400);
-    }
-    
-    $user = $database->get('users', '*', ['email' => $email]);
-    if (!$user) {
-        jsonResponse(['error' => 'Invalid email or token'], 401);
-    }
-    
-    // Get reset data from password_resets table
-    $resetRecord = null;
-    try {
-        $resetRecord = $database->get('password_resets', '*', ['email' => $email, 'token' => $token]);
-    } catch (Exception $e) {
-        error_log("[PASSWORD_RESET_VERIFY_ERROR] " . $e->getMessage());
-    }
-    
-    if (!$resetRecord) {
-        jsonResponse(['error' => 'Invalid token'], 401);
-    }
-    
-    $expiresAt = $resetRecord['expires_at'] ?? 0;
-    if (time() > $expiresAt) {
-        jsonResponse(['error' => 'Reset link has expired'], 401);
-    }
-    
-    if (strlen($newPassword) < 6) {
-        jsonResponse(['error' => 'New password must be at least 6 characters'], 400);
-    }
-    
-    $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
-    
-    try {
-        $database->update('users', [
-            'password' => $hashedPassword
-        ], ['id' => $user['id']]);
-        
-        // Delete the used token
-        $database->delete('password_resets', ['email' => $email, 'token' => $token]);
-    } catch (Exception $e) {
-        error_log("[PASSWORD_RESET_UPDATE_ERROR] " . $e->getMessage());
-        jsonResponse(['error' => 'Failed to reset password'], 500);
-    }
-    
-    jsonResponse([
-        'success' => true,
-        'message' => 'Password reset successfully'
-    ]);
+        'success' => false,
+        'error' => [
+            'message' => 'A associação com Google foi desativada. Usa magic link.',
+            'code' => 'GOOGLE_AUTH_DISABLED'
+        ]
+    ], 410);
 }

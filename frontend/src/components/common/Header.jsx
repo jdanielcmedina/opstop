@@ -60,11 +60,10 @@ export default function Header({ user, userProfile, viewMode, onViewModeChange, 
               <RefreshCw className="h-5 w-5 text-muted-foreground" />
             </button>
 
-            {/* Messages - Only show if authenticated */}
             {isAuthenticated && (
               <button
                 onClick={() => window.location.href = '/messages'}
-                className="hidden sm:flex relative p-2 hover:bg-muted rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary/50"
+                className="relative p-2 hover:bg-muted rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary/50"
                 title="Mensagens"
               >
                 <MessageCircle className="h-5 w-5 text-muted-foreground" />
@@ -155,6 +154,12 @@ export default function Header({ user, userProfile, viewMode, onViewModeChange, 
                     onClick={() => window.location.href = '/settings'}
                   >
                     Definições
+                  </DropdownMenuItem>
+                  <DropdownMenuItem 
+                    className="text-foreground cursor-pointer focus:bg-muted"
+                    onClick={() => window.location.href = '/subscription'}
+                  >
+                    Planos Premium
                   </DropdownMenuItem>
                   <DropdownMenuItem 
                     className="text-destructive cursor-pointer focus:bg-destructive/10" 
