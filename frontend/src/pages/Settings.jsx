@@ -11,6 +11,7 @@ import AvatarCropModal from '@/components/common/AvatarCropModal';
 import { useAuth } from '@/hooks/useAuth';
 import api from '@/config/api';
 import { API_BASE_URL } from '@/config/api';
+import { AGE_BRACKETS, DISTRICTS, GENDERS, VEHICLE_TYPES } from '@/utils/profileOptions';
 
 export default function Settings() {
   const navigate = useNavigate();
@@ -35,6 +36,15 @@ export default function Settings() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
+  const [gender, setGender] = useState('prefer_not_to_say');
+  const [ageBracket, setAgeBracket] = useState('');
+  const [vehicleType, setVehicleType] = useState('');
+  const [district, setDistrict] = useState('');
+  const [city, setCity] = useState('');
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileMsg, setProfileMsg] = useState('');
+  const [profileErr, setProfileErr] = useState('');
+
   useEffect(() => {
     if (!user) {
       navigate('/login');
@@ -46,13 +56,19 @@ export default function Settings() {
       try {
         const response = await api.get('/users/me');
         if (response.data.success && response.data.user) {
-          const avatarUrl = response.data.user.avatarUrl;
+          const u = response.data.user;
+          const avatarUrl = u.avatarUrl;
           if (avatarUrl) {
             const fullUrl = avatarUrl.startsWith('http')
               ? avatarUrl
               : `${API_BASE_URL}${avatarUrl}`;
             setAvatarPreview(fullUrl);
           }
+          setGender(u.gender || 'prefer_not_to_say');
+          setAgeBracket(u.age_bracket || '');
+          setVehicleType(u.vehicle_type || '');
+          setDistrict(u.residence_district || '');
+          setCity(u.city || u.concelho || '');
         }
       } catch (error) {
         console.error('Error loading profile:', error);
@@ -249,6 +265,77 @@ export default function Settings() {
                 )}
               </CardContent>
             </Card>
+
+            <Card className="border-border/60 shadow-none">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">Dados do condutor</CardTitle>
+                <CardDescription>Distrito, veículo, faixa etária e género</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label>Distrito</Label>
+                    <select className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm" value={district} onChange={(e) => setDistrict(e.target.value)}>
+                      <option value="">—</option>
+                      {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Cidade / concelho</Label>
+                    <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Cidade" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Sexo</Label>
+                    <select className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm" value={gender} onChange={(e) => setGender(e.target.value)}>
+                      {GENDERS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Faixa etária</Label>
+                    <select className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm" value={ageBracket} onChange={(e) => setAgeBracket(e.target.value)}>
+                      <option value="">—</option>
+                      {AGE_BRACKETS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+                    </select>
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label>Tipo de veículo</Label>
+                    <select className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm" value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}>
+                      <option value="">—</option>
+                      {VEHICLE_TYPES.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+                    </select>
+                  </div>
+                </div>
+                {profileErr && <p className="text-sm text-destructive">{profileErr}</p>}
+                {profileMsg && <p className="text-sm text-accent">{profileMsg}</p>}
+                <Button
+                  className="w-full"
+                  disabled={profileSaving}
+                  onClick={async () => {
+                    setProfileSaving(true);
+                    setProfileErr('');
+                    setProfileMsg('');
+                    try {
+                      await api.put('/users/me', {
+                        gender,
+                        age_bracket: ageBracket,
+                        vehicle_type: vehicleType,
+                        residence_district: district,
+                        city,
+                        concelho: city,
+                      });
+                      setProfileMsg('Perfil atualizado.');
+                      await checkAuth?.();
+                    } catch (err) {
+                      setProfileErr(err.response?.data?.error || err.message || 'Erro ao guardar');
+                    } finally {
+                      setProfileSaving(false);
+                    }
+                  }}
+                >
+                  {profileSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Guardar dados'}
+                </Button>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           <TabsContent value="account" className="space-y-4">
@@ -264,7 +351,7 @@ export default function Settings() {
                   Email atual: <span className="text-foreground font-medium">{user.email}</span>
                 </p>
                 <p>
-                  Para entrar noutra sessão, pede um novo link em Entrar. O link expira em 15 minutos.
+                  A sessão permanece ativa durante meses (renovada automaticamente enquanto usas a app). O magic link de entrada expira em 15 minutos.
                 </p>
               </CardContent>
             </Card>

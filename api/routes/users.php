@@ -162,6 +162,34 @@ if (($path === '/users/me' || $path === '/users/profile') && in_array($method, [
     if (isset($body['facebook'])) {
         $updateData['facebook'] = trim((string)$body['facebook']);
     }
+
+    // Demographic / driver profile
+    $profileFields = [
+        'gender' => ['masculino', 'feminino', 'outro', 'prefer_not_to_say'],
+        'age_bracket' => ['', '18-24', '25-34', '35-44', '45-54', '55-64', '65+', 'prefer_not_to_say'],
+        'vehicle_type' => ['', 'ligeiro', 'motociclo', 'pesado', 'comercial', 'bicicleta', 'outro', 'nao_condutor'],
+    ];
+    foreach (['residence_district', 'city', 'concelho', 'vehicle_type', 'gender', 'age_bracket'] as $field) {
+        $val = $body[$field] ?? $_POST[$field] ?? null;
+        if ($val === null && $field === 'vehicle_type') {
+            $val = $body['vehicleType'] ?? null;
+        }
+        if ($val === null && $field === 'age_bracket') {
+            $val = $body['ageBracket'] ?? null;
+        }
+        if ($val === null && $field === 'residence_district') {
+            $val = $body['district'] ?? null;
+        }
+        if ($val === null) continue;
+        $val = is_string($val) ? trim($val) : $val;
+        if (isset($profileFields[$field])) {
+            if (!in_array($val, $profileFields[$field], true)) continue;
+        } else {
+            $val = substr((string) $val, 0, 128);
+        }
+        $updateData[$field] = $val;
+    }
+
     if (isset($_POST['name'])) {
         $updateData['name'] = trim((string)$_POST['name']);
         $updateData['display_name'] = $updateData['name'];
@@ -259,6 +287,17 @@ if ($path === '/users' && $method === 'GET') {
         unset($row['password']);
         $avatar = $row['avatar'] ?? ($row['photo_url'] ?? null);
         $row['avatarUrl'] = $avatar;
+        $seen = $row['last_seen_at'] ?? $row['last_login_at'] ?? null;
+        $row['lastVisitLabel'] = $seen
+            ? (function ($dt) {
+                $ts = strtotime($dt);
+                if (!$ts) return 'desconhecido';
+                $diff = time() - $ts;
+                if ($diff < 3600) return floor(max($diff, 60) / 60) . ' min';
+                if ($diff < 86400) return floor($diff / 3600) . ' h';
+                return floor($diff / 86400) . ' dias';
+            })($seen)
+            : 'nunca';
         $users[] = $row;
     }
 
@@ -363,6 +402,30 @@ if (preg_match('#^/users/([A-Za-z0-9_-]+)$#', $path, $matches) && in_array($meth
     }
     if (isset($body['level'])) {
         $updateData['level'] = (int)$body['level'];
+    }
+    foreach (['username', 'name', 'display_name', 'residence_district', 'city', 'concelho', 'vehicle_type', 'gender', 'age_bracket', 'subscription_notes'] as $field) {
+        if (!array_key_exists($field, $body)) continue;
+        if ($field === 'gender' && !in_array($body[$field], ['masculino', 'feminino', 'outro', 'prefer_not_to_say'], true)) continue;
+        if ($field === 'age_bracket' && !in_array($body[$field], ['', '18-24', '25-34', '35-44', '45-54', '55-64', '65+', 'prefer_not_to_say'], true)) continue;
+        if ($field === 'vehicle_type' && !in_array($body[$field], ['', 'ligeiro', 'motociclo', 'pesado', 'comercial', 'bicicleta', 'outro', 'nao_condutor'], true)) continue;
+        if ($field === 'username') {
+            $username = trim((string) $body['username']);
+            if ($username === '') continue;
+            $taken = $database->get('users', 'id', ['AND' => ['username' => $username, 'id[!]' => $matches[1]]]);
+            if ($taken) {
+                jsonResponse(['error' => 'Username already taken'], 409);
+            }
+            $updateData['username'] = $username;
+            continue;
+        }
+        if (in_array($field, ['name', 'display_name'], true)) {
+            $updateData[$field] = trim((string) $body[$field]);
+            if ($field === 'name') {
+                $updateData['display_name'] = $updateData['name'];
+            }
+            continue;
+        }
+        $updateData[$field] = is_string($body[$field]) ? substr(trim($body[$field]), 0, 255) : $body[$field];
     }
 
     if (empty($updateData)) {

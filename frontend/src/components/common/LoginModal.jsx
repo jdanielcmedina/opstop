@@ -14,12 +14,20 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import TermsModal from './TermsModal';
+import { AGE_BRACKETS, DISTRICTS, GENDERS, VEHICLE_TYPES } from '@/utils/profileOptions';
+
+const selectClass = 'w-full h-10 rounded-md border border-input bg-background px-3 text-sm';
 
 export default function LoginModal({ open, onOpenChange, onSuccess }) {
   const { user } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
+  const [gender, setGender] = useState('prefer_not_to_say');
+  const [ageBracket, setAgeBracket] = useState('');
+  const [vehicleType, setVehicleType] = useState('');
+  const [district, setDistrict] = useState('');
+  const [city, setCity] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -37,6 +45,11 @@ export default function LoginModal({ open, onOpenChange, onSuccess }) {
     if (!open) {
       setEmail('');
       setUsername('');
+      setGender('prefer_not_to_say');
+      setAgeBracket('');
+      setVehicleType('');
+      setDistrict('');
+      setCity('');
       setError('');
       setIsLogin(true);
       setAcceptedTerms(false);
@@ -59,14 +72,29 @@ export default function LoginModal({ open, onOpenChange, onSuccess }) {
       setError('Deves aceitar os Termos e Condições.');
       return;
     }
+    if (!isLogin && !district) {
+      setError('Indica o teu distrito.');
+      return;
+    }
 
     setIsLoading(true);
     try {
-      const res = await api.post('/auth/magic-link', {
+      const payload = {
         email: trimmed,
         username: username.trim() || undefined,
         mode: isLogin ? 'login' : 'register',
-      });
+      };
+      if (!isLogin) {
+        Object.assign(payload, {
+          gender,
+          age_bracket: ageBracket,
+          vehicle_type: vehicleType,
+          residence_district: district,
+          city: city.trim(),
+          concelho: city.trim(),
+        });
+      }
+      const res = await api.post('/auth/magic-link', payload);
       if (res.data.success) {
         setMagicLinkSuccess(true);
       } else {
@@ -82,7 +110,7 @@ export default function LoginModal({ open, onOpenChange, onSuccess }) {
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-md p-6">
+        <DialogContent className="sm:max-w-lg p-6">
           <DialogHeader className="pb-4">
             <DialogTitle className="flex items-center gap-3">
               <div className="bg-primary text-primary-foreground rounded-md px-2 py-1 font-extrabold text-sm brand-logo">
@@ -125,27 +153,16 @@ export default function LoginModal({ open, onOpenChange, onSuccess }) {
                     ? ' Abre o email e clica no link para entrares.'
                     : ' Confirma o link no email para ativares a conta. Sem confirmação, o registo não fica completo.'}
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  onClick={() => setMagicLinkSuccess(false)}
-                >
+                <Button type="button" variant="outline" className="w-full" onClick={() => setMagicLinkSuccess(false)}>
                   Usar outro email
                 </Button>
               </div>
             ) : (
-              <form onSubmit={handleSendMagicLink} className="space-y-4">
+              <form onSubmit={handleSendMagicLink} className="space-y-3">
                 {!isLogin && (
                   <div className="space-y-2">
-                    <Label htmlFor="username">Nome de utilizador (opcional)</Label>
-                    <Input
-                      id="username"
-                      type="text"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder="Nome de utilizador"
-                    />
+                    <Label htmlFor="username">Nome de utilizador</Label>
+                    <Input id="username" type="text" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Nome de utilizador" />
                   </div>
                 )}
 
@@ -167,20 +184,47 @@ export default function LoginModal({ open, onOpenChange, onSuccess }) {
                 </div>
 
                 {!isLogin && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label>Distrito *</Label>
+                      <select className={selectClass} value={district} onChange={(e) => setDistrict(e.target.value)} required>
+                        <option value="">Selecionar</option>
+                        {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Cidade / concelho</Label>
+                      <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Ex: Braga" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Sexo</Label>
+                      <select className={selectClass} value={gender} onChange={(e) => setGender(e.target.value)}>
+                        {GENDERS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Faixa etária</Label>
+                      <select className={selectClass} value={ageBracket} onChange={(e) => setAgeBracket(e.target.value)}>
+                        <option value="">Selecionar</option>
+                        {AGE_BRACKETS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+                      </select>
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label>Tipo de veículo</Label>
+                      <select className={selectClass} value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}>
+                        <option value="">Selecionar</option>
+                        {VEHICLE_TYPES.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                {!isLogin && (
                   <div className="flex items-start gap-2 pt-1">
-                    <Checkbox
-                      id="terms"
-                      checked={acceptedTerms}
-                      onCheckedChange={(c) => setAcceptedTerms(!!c)}
-                      className="mt-0.5"
-                    />
+                    <Checkbox id="terms" checked={acceptedTerms} onCheckedChange={(c) => setAcceptedTerms(!!c)} className="mt-0.5" />
                     <Label htmlFor="terms" className="text-xs leading-relaxed cursor-pointer text-muted-foreground">
                       Aceito os{' '}
-                      <button
-                        type="button"
-                        onClick={() => setShowTermsModal(true)}
-                        className="text-primary hover:text-primary/90 underline font-medium"
-                      >
+                      <button type="button" onClick={() => setShowTermsModal(true)} className="text-primary hover:text-primary/90 underline font-medium">
                         Termos e Condições
                       </button>
                     </Label>
@@ -188,9 +232,7 @@ export default function LoginModal({ open, onOpenChange, onSuccess }) {
                 )}
 
                 {error && (
-                  <div className="bg-red-500/10 border border-red-500/30 text-red-400 text-sm p-3 rounded-lg">
-                    {error}
-                  </div>
+                  <div className="bg-red-500/10 border border-red-500/30 text-red-400 text-sm p-3 rounded-lg">{error}</div>
                 )}
 
                 <Button
@@ -198,13 +240,8 @@ export default function LoginModal({ open, onOpenChange, onSuccess }) {
                   disabled={isLoading || (!isLogin && !acceptedTerms)}
                   className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
                 >
-                  {isLoading ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                  ) : (
-                    <span className="flex items-center gap-2">
-                      <Mail className="h-4 w-4" />
-                      Enviar link de acesso
-                    </span>
+                  {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : (
+                    <span className="flex items-center gap-2"><Mail className="h-4 w-4" /> Enviar link de acesso</span>
                   )}
                 </Button>
               </form>

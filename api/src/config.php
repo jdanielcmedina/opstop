@@ -27,7 +27,10 @@ $database = new Medoo([
 // JWT Configuration
 define('JWT_SECRET', $_ENV['JWT_SECRET'] ?? 'your-secret-key-change-this');
 define('JWT_ALGORITHM', 'HS256');
-define('JWT_EXPIRATION', $_ENV['JWT_EXPIRATION'] ?? 86400); // 24 hours
+// Default ~180 days so sessions stay active as long as practical
+if (!defined('JWT_EXPIRATION')) {
+    define('JWT_EXPIRATION', (int) ($_ENV['JWT_EXPIRATION'] ?? getenv('JWT_EXPIRATION') ?: 15552000));
+}
 
 // Media paths (relative to opstop.org root)
 // __DIR__ is /home/opstop/htdocs/opstop.org/api/src
@@ -105,6 +108,82 @@ function verifyToken($token) {
 }
 }
 
+if (!function_exists('opstop_client_ip')) {
+function opstop_client_ip(): string {
+    $candidates = [
+        $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '',
+        $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '',
+        $_SERVER['HTTP_X_REAL_IP'] ?? '',
+        $_SERVER['REMOTE_ADDR'] ?? '',
+    ];
+    foreach ($candidates as $raw) {
+        if ($raw === '') continue;
+        $ip = trim(explode(',', $raw)[0]);
+        if (filter_var($ip, FILTER_VALIDATE_IP)) {
+            return $ip;
+        }
+    }
+    return '';
+}
+}
+
+if (!function_exists('opstop_client_ua')) {
+function opstop_client_ua(): string {
+    return substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 512);
+}
+}
+
+if (!function_exists('opstop_record_login')) {
+function opstop_record_login($database, array $user): void {
+    $now = (new DateTimeImmutable('now'))->format('Y-m-d H:i:s.v');
+    $ip = opstop_client_ip();
+    $ua = opstop_client_ua();
+    try {
+        $database->insert('login_logs', [
+            'id' => generateUuid(),
+            'user_id' => $user['id'],
+            'email' => $user['email'] ?? '',
+            'ip' => $ip !== '' ? $ip : null,
+            'user_agent' => $ua !== '' ? $ua : null,
+            'geo' => null,
+            'created_at' => $now,
+        ]);
+    } catch (Throwable $e) {
+        error_log('[LOGIN_LOG] ' . $e->getMessage());
+    }
+    try {
+        $database->update('users', [
+            'last_login_at' => $now,
+            'last_login_ip' => $ip !== '' ? $ip : null,
+            'last_seen_at' => $now,
+            'last_user_agent' => $ua !== '' ? $ua : null,
+        ], ['id' => $user['id']]);
+    } catch (Throwable $e) {
+        error_log('[LOGIN_TOUCH] ' . $e->getMessage());
+    }
+}
+}
+
+if (!function_exists('opstop_touch_last_seen')) {
+function opstop_touch_last_seen($database, string $userId): void {
+    static $lastTouch = [];
+    $nowTs = time();
+    // Throttle writes: at most once per 5 minutes per process/user
+    if (isset($lastTouch[$userId]) && ($nowTs - $lastTouch[$userId]) < 300) {
+        return;
+    }
+    $lastTouch[$userId] = $nowTs;
+    try {
+        $database->update('users', [
+            'last_seen_at' => (new DateTimeImmutable('now'))->format('Y-m-d H:i:s.v'),
+            'last_user_agent' => opstop_client_ua() ?: null,
+        ], ['id' => $userId]);
+    } catch (Throwable $e) {
+        // ignore
+    }
+}
+}
+
 // Helper function to get current user from request
 if (!function_exists('getCurrentUser')) {
 function getCurrentUser($database) {
@@ -123,6 +202,9 @@ function getCurrentUser($database) {
     }
     
     $user = $database->get('users', '*', ['id' => $payload['userId']]);
+    if ($user && empty($user['is_banned'])) {
+        opstop_touch_last_seen($database, $user['id']);
+    }
     return $user ?: null;
 }
 }

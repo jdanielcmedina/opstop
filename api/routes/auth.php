@@ -32,10 +32,13 @@ if ($path === '/auth/check' && $method === 'GET') {
         $user['favoriteDistricts'] = json_decode($user['favoriteDistricts'], true) ?? [];
     }
     
+    $freshToken = generateToken($user['id'], $user['email'], $user['role'] ?? 'user');
     jsonResponse([
         'success' => true,
         'authenticated' => true,
-        'user' => $user
+        'user' => $user,
+        'token' => $freshToken,
+        'expiresIn' => JWT_EXPIRATION,
     ]);
 }
 
@@ -66,13 +69,42 @@ if ($path === '/auth/verify-magic-link' && $method === 'GET') {
 /**
  * Build a short-lived signed magic-link JWT (no DB table required).
  */
+if (!function_exists('opstop_profile_from_body')) {
+function opstop_profile_from_body(array $body): array {
+    $gender = strtolower(trim((string) ($body['gender'] ?? '')));
+    $allowedGender = ['masculino', 'feminino', 'outro', 'prefer_not_to_say'];
+    if (!in_array($gender, $allowedGender, true)) {
+        $gender = 'prefer_not_to_say';
+    }
+    $age = trim((string) ($body['age_bracket'] ?? $body['ageBracket'] ?? ''));
+    $allowedAge = ['', '18-24', '25-34', '35-44', '45-54', '55-64', '65+', 'prefer_not_to_say'];
+    if (!in_array($age, $allowedAge, true)) {
+        $age = '';
+    }
+    $vehicle = strtolower(trim((string) ($body['vehicle_type'] ?? $body['vehicleType'] ?? '')));
+    $allowedVehicle = ['', 'ligeiro', 'motociclo', 'pesado', 'comercial', 'bicicleta', 'outro', 'nao_condutor'];
+    if (!in_array($vehicle, $allowedVehicle, true)) {
+        $vehicle = '';
+    }
+    return [
+        'gender' => $gender,
+        'age_bracket' => $age,
+        'vehicle_type' => $vehicle,
+        'residence_district' => substr(trim((string) ($body['residence_district'] ?? $body['district'] ?? '')), 0, 128),
+        'city' => substr(trim((string) ($body['city'] ?? '')), 0, 128),
+        'concelho' => substr(trim((string) ($body['concelho'] ?? '')), 0, 128),
+    ];
+}
+}
+
 if (!function_exists('opstop_create_magic_token')) {
-function opstop_create_magic_token(string $email, string $username = '', bool $create = false): string {
+function opstop_create_magic_token(string $email, string $username = '', bool $create = false, array $profile = []): string {
     $payload = [
         'typ' => 'magic',
         'email' => strtolower(trim($email)),
         'username' => trim($username),
         'create' => $create ? 1 : 0,
+        'profile' => $profile,
         'iat' => time(),
         'exp' => time() + 900,
     ];
@@ -81,7 +113,7 @@ function opstop_create_magic_token(string $email, string $username = '', bool $c
 }
 
 if (!function_exists('opstop_ensure_user_for_magic')) {
-function opstop_ensure_user_for_magic($database, string $email, string $username = '', bool $create = false) {
+function opstop_ensure_user_for_magic($database, string $email, string $username = '', bool $create = false, array $profile = []) {
     $email = strtolower(trim($email));
     $user = $database->get('users', '*', ['email' => $email]);
     if ($user) {
@@ -106,7 +138,7 @@ function opstop_ensure_user_for_magic($database, string $email, string $username
         $candidate = strtolower(substr($base, 0, 20)) . $suffix;
     }
 
-    $database->insert('users', [
+    $row = [
         'id' => $userId,
         'email' => $email,
         'username' => $candidate,
@@ -117,11 +149,17 @@ function opstop_ensure_user_for_magic($database, string $email, string $username
         'points' => 0,
         'level' => 1,
         'subscription_status' => 'free',
-        'concelho' => '',
-        'residence_district' => '',
+        'concelho' => $profile['concelho'] ?? '',
+        'residence_district' => $profile['residence_district'] ?? '',
+        'city' => $profile['city'] ?? '',
+        'vehicle_type' => $profile['vehicle_type'] ?? '',
+        'gender' => $profile['gender'] ?? 'prefer_not_to_say',
+        'age_bracket' => $profile['age_bracket'] ?? '',
         'discovery_source' => '',
         'terms_accepted_at' => (new DateTimeImmutable('now'))->format('Y-m-d H:i:s.v'),
-    ]);
+        'terms_accepted_ip' => function_exists('opstop_client_ip') ? opstop_client_ip() : null,
+    ];
+    $database->insert('users', $row);
 
     return $database->get('users', '*', ['id' => $userId]);
 }
@@ -170,7 +208,8 @@ if ($path === '/auth/magic-link/request' && $method === 'POST') {
         $create = false;
     }
 
-    $token = opstop_create_magic_token($email, $username, $create);
+    $profile = $create ? opstop_profile_from_body($body) : [];
+    $token = opstop_create_magic_token($email, $username, $create, $profile);
     $magicLinkUrl = rtrim(FRONTEND_URL, '/') . '/auth/magic-link?token=' . urlencode($token) . '&email=' . urlencode($email);
 
     $emailSent = sendMagicLinkEmail($email, $magicLinkUrl);
@@ -215,13 +254,22 @@ if ($path === '/auth/magic-link/verify' && ($method === 'POST' || $method === 'G
 
     $username = trim((string) ($decoded['username'] ?? ''));
     $create = !empty($decoded['create']);
-    $user = opstop_ensure_user_for_magic($database, $email, $username, $create);
+    $profile = [];
+    if (!empty($decoded['profile']) && is_array($decoded['profile'])) {
+        $profile = $decoded['profile'];
+    } elseif (!empty($decoded['profile']) && is_object($decoded['profile'])) {
+        $profile = (array) $decoded['profile'];
+    }
+    $user = opstop_ensure_user_for_magic($database, $email, $username, $create, $profile);
     if (!$user) {
         $msg = $create
             ? 'Não foi possível criar a conta. Tenta novamente.'
             : 'Conta não encontrada. Regista-te e confirma o link no email.';
         jsonResponse(['success' => false, 'error' => ['message' => $msg, 'code' => 'USER_ERROR']], $create ? 500 : 404);
     }
+
+    opstop_record_login($database, $user);
+    $user = $database->get('users', '*', ['id' => $user['id']]) ?: $user;
 
     $jwtToken = generateToken($user['id'], $user['email'], $user['role'] ?? 'user');
     unset($user['password']);
@@ -233,7 +281,8 @@ if ($path === '/auth/magic-link/verify' && ($method === 'POST' || $method === 'G
     jsonResponse([
         'success' => true,
         'token' => $jwtToken,
-        'user' => $user
+        'user' => $user,
+        'expiresIn' => JWT_EXPIRATION,
     ]);
 }
 

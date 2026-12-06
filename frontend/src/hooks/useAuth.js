@@ -29,6 +29,14 @@ export function useAuth() {
       }
 
       const userData = response.data.user;
+
+      // Keep session alive: persist refreshed long-lived token when API returns one
+      if (response.data.token) {
+        localStorage.setItem('auth_token', response.data.token);
+        try {
+          api.defaults.headers.common.Authorization = `Bearer ${response.data.token}`;
+        } catch (_) { /* ignore */ }
+      }
       
       // Save to localStorage
       storage.setUser(userData);

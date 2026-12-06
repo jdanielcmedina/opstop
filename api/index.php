@@ -160,6 +160,7 @@ require_once __DIR__ . '/routes/reactions.php';
 require_once __DIR__ . '/routes/users.php';
 require_once __DIR__ . '/routes/messages.php';
 require_once __DIR__ . '/routes/subscriptions.php';
+require_once __DIR__ . '/routes/admin.php';
 require_once __DIR__ . '/routes/pinnedMessages.php';
 require_once __DIR__ . '/routes/ads.php';
 
