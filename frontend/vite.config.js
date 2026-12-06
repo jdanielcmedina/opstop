@@ -2,13 +2,37 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import path from 'path'
+import fs from 'fs'
+
+function opstopVersionPlugin(version) {
+  return {
+    name: 'opstop-version-json',
+    buildStart() {
+      const payload = {
+        version,
+        force: true,
+        message: 'Nova versão da OPSTOP disponível. A atualizar a app…',
+        builtAt: new Date().toISOString(),
+      }
+      const outDir = path.resolve(__dirname, 'public')
+      fs.mkdirSync(outDir, { recursive: true })
+      fs.writeFileSync(path.join(outDir, 'version.json'), JSON.stringify(payload, null, 2))
+    },
+  }
+}
+
+const appVersion = process.env.VITE_APP_VERSION || `opstop-${Date.now()}`
 
 export default defineConfig({
+  define: {
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion),
+  },
   plugins: [
     react(),
+    opstopVersionPlugin(appVersion),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icon-192x192.png', 'icon-512x512.png'],
+      includeAssets: ['favicon.svg', 'icon-192x192.png', 'icon-512x512.png', 'version.json'],
       manifest: {
         name: 'OPSTOP - Alertas de Trânsito',
         short_name: 'OPSTOP',
@@ -71,9 +95,21 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webmanifest}'],
+        // Never precache version.json — must always hit network for force updates
+        globIgnores: ['**/version.json'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname === '/version.json',
+            handler: 'NetworkOnly',
+            options: {
+              cacheName: 'opstop-version'
+            }
+          },
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
             handler: 'NetworkFirst',

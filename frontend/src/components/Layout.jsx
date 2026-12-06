@@ -1,6 +1,7 @@
 import React from 'react';
 import InstallBanner from '@/components/common/InstallBanner';
 import CookieBanner from '@/components/common/CookieBanner';
+import ForceUpdateBanner from '@/components/common/ForceUpdateBanner';
 
 export default function Layout({ children }) {
   return (
@@ -14,6 +15,7 @@ export default function Layout({ children }) {
           scrollbar-width: none;
         }
       `}</style>
+      <ForceUpdateBanner />
       <InstallBanner />
       {children}
       <CookieBanner />

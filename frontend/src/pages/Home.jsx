@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
@@ -7,7 +6,13 @@ import {
   Map as MapIcon, 
   List, 
   Loader2,
-  RefreshCw
+  RefreshCw,
+  Shield,
+  Bell,
+  Users,
+  MapPinned,
+  Smartphone,
+  Lock
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import PostCard from '@/components/feed/PostCard';
@@ -383,55 +388,128 @@ export default function Home() {
             <Loader2 className="h-8 w-8 text-primary animate-spin" />
           </div>
         ) : !user ? (
-          <div className="relative min-h-screen flex items-center justify-center overflow-hidden">
-            {/* Background Image - Full Screen */}
+          <div className="relative min-h-[100dvh] overflow-x-hidden bg-background">
             <div
-              className="absolute inset-0 z-0"
+              className="absolute inset-0 z-0 h-[70vh] min-h-[420px]"
               style={{
                 backgroundImage:
                   "url('https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1920&q=80')",
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
-                filter: 'grayscale(1) brightness(0.35)'
+                filter: 'grayscale(1) brightness(0.32)'
               }}
               aria-hidden="true"
             />
-            <div className="absolute inset-0 z-0 bg-black/60" aria-hidden="true" />
-            
-            {/* Content - Centered */}
-            <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16">
-              <div className="flex flex-col items-center text-center space-y-6">
-                <div className="inline-flex items-center gap-3">
-                  <div className="bg-primary text-primary-foreground rounded-md px-2.5 py-1.5 font-extrabold text-sm brand-logo">
-                    OP
+            <div className="absolute inset-0 z-0 h-[70vh] min-h-[420px] bg-gradient-to-b from-black/55 via-black/50 to-background" aria-hidden="true" />
+
+            <div className="relative z-10">
+              <section className="min-h-[70vh] min-h-[420px] flex items-center">
+                <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-14 text-center space-y-6">
+                  <div className="inline-flex items-center gap-3 justify-center">
+                    <div className="bg-primary text-primary-foreground rounded-md px-2.5 py-1.5 font-extrabold text-sm brand-logo">
+                      OP
+                    </div>
+                    <span className="text-3xl sm:text-4xl font-extrabold text-foreground brand-logo">OPSTOP</span>
                   </div>
-                  <span className="text-3xl sm:text-4xl font-extrabold text-foreground brand-logo">OPSTOP</span>
-                </div>
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-foreground leading-tight max-w-3xl">
-                  Alertas de trânsito em tempo real para a tua zona.
-                </h1>
-                <p className="text-muted-foreground text-base sm:text-lg max-w-2xl">
-                  Junta-te à comunidade e recebe alertas úteis antes de sair de casa.
-                  Só utilizadores registados podem aceder ao feed.
-                </p>
-                <div className="flex flex-col sm:flex-row items-center gap-3">
+                  <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-foreground leading-tight">
+                    Alertas de trânsito em tempo real para a tua zona.
+                  </h1>
+                  <p className="text-muted-foreground text-base sm:text-lg max-w-2xl mx-auto">
+                    Comunidade de condutores a partilhar operações STOP, acidentes e condicionamentos —
+                    para chegares a tempo e evitares surpresas na estrada.
+                  </p>
                   <Button
                     onClick={() => setShowLoginModal(true)}
                     className="h-12 px-8 bg-primary text-primary-foreground hover:bg-primary/90 text-base font-semibold"
                   >
-                    <span>Entrar</span>
-                    <span className="opacity-50 mx-2">ou</span>
-                    <span>Registar</span>
+                    Entrar ou registar
                   </Button>
+                  <p className="text-xs text-muted-foreground">
+                    Acesso por magic link · sem password · app instalável no telemóvel
+                  </p>
+                </div>
+              </section>
+
+              <section className="max-w-3xl mx-auto px-4 sm:px-6 py-12 space-y-8">
+                <div className="text-center space-y-2">
+                  <h2 className="text-2xl font-bold text-foreground">O que encontras na OPSTOP</h2>
+                  <p className="text-sm text-muted-foreground">Informação útil, da comunidade, na altura certa.</p>
+                </div>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  {[
+                    { icon: Shield, title: 'Operações STOP', text: 'Avisos de fiscalização partilhados por quem está na estrada.' },
+                    { icon: Bell, title: 'Alertas rápidos', text: 'Feed e mapa com ocorrências perto de ti, em tempo quase real.' },
+                    { icon: MapPinned, title: 'Mapa e localizações', text: 'Vê onde está o problema e escolhe o melhor percurso.' },
+                    { icon: Users, title: 'Comunidade', text: 'Validação entre condutores — menos ruído, mais confiança.' },
+                  ].map(({ icon: Icon, title, text }) => (
+                    <div key={title} className="rounded-2xl border border-border/60 bg-card/60 p-5 text-left space-y-2">
+                      <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <h3 className="font-semibold text-foreground">{title}</h3>
+                      <p className="text-sm text-muted-foreground leading-relaxed">{text}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="border-y border-border/50 bg-muted/20">
+                <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 space-y-6">
+                  <h2 className="text-2xl font-bold text-foreground text-center">Como funciona</h2>
+                  <ol className="space-y-4">
+                    {[
+                      'Regista-te com o teu email e confirma o magic link.',
+                      'Completa o perfil (distrito, veículo) para alertas mais relevantes.',
+                      'Consulta o feed, publica ocorrências e ajuda outros condutores.',
+                    ].map((step, i) => (
+                      <li key={step} className="flex gap-3 items-start">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-bold">
+                          {i + 1}
+                        </span>
+                        <p className="text-sm text-muted-foreground pt-1.5 leading-relaxed">{step}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </section>
+
+              <section className="max-w-3xl mx-auto px-4 sm:px-6 py-12 space-y-6">
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="rounded-2xl border border-border/60 p-5 space-y-2">
+                    <Smartphone className="h-5 w-5 text-primary" />
+                    <h3 className="font-semibold">App no telemóvel</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Instala a OPSTOP no ecrã inicial (PWA). Recebes atualizações obrigatórias automaticamente
+                      para ficares sempre na versão certa.
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-border/60 p-5 space-y-2">
+                    <Lock className="h-5 w-5 text-primary" />
+                    <h3 className="font-semibold">Privacidade e acesso</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Sem passwords. O feed é para membros registados. Dados de perfil e cookies tratados
+                      conforme os Termos e o RGPD.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-primary/30 bg-primary/5 p-6 text-center space-y-4">
+                  <h2 className="text-xl font-bold text-foreground">Pronto a conduzir com mais informação?</h2>
+                  <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                    Cria conta em menos de um minuto. O link de acesso chega ao teu email.
+                  </p>
                   <Button
-                    asChild
-                    variant="outline"
-                    className="h-12 px-8 text-base font-semibold bg-background/40 border-border text-foreground hover:bg-background/60"
+                    onClick={() => setShowLoginModal(true)}
+                    className="h-12 px-8 bg-primary text-primary-foreground hover:bg-primary/90 font-semibold"
                   >
-                    <Link to="/map">Ver mapa</Link>
+                    Começar agora
                   </Button>
                 </div>
-              </div>
+              </section>
+
+              <footer className="border-t border-border/40 py-8 text-center text-xs text-muted-foreground px-4">
+                OPSTOP · alertas comunitários de trânsito em Portugal
+              </footer>
             </div>
           </div>
         ) : (

@@ -152,6 +152,7 @@ if ($path === '/' || $path === '/health') {
 }
 
 // Include route files
+require_once __DIR__ . '/routes/version.php';
 require_once __DIR__ . '/routes/auth.php';
 require_once __DIR__ . '/routes/posts.php';
 require_once __DIR__ . '/routes/reports.php';
