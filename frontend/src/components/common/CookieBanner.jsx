@@ -3,9 +3,12 @@ import { Cookie, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
 import TermsModal from './TermsModal';
+import {
+  COOKIE_CONSENT_KEY,
+  COOKIE_PREFS_KEY,
+  emitCookiePrefsChanged,
+} from '@/utils/cookieConsent';
 
-const COOKIE_CONSENT_KEY = 'opstop-cookie-consent';
-const COOKIE_PREFS_KEY = 'opstop-cookie-prefs';
 const OPEN_EVENT = 'opstop-open-cookies';
 
 export function openCookiePreferences() {
@@ -56,6 +59,7 @@ export default function CookieBanner() {
     localStorage.setItem(COOKIE_CONSENT_KEY, status);
     localStorage.setItem(`${COOKIE_CONSENT_KEY}-date`, new Date().toISOString());
     localStorage.setItem(COOKIE_PREFS_KEY, JSON.stringify(prefs));
+    emitCookiePrefsChanged(prefs);
     setShowBanner(false);
     setShowDetails(false);
   };
@@ -123,7 +127,9 @@ export default function CookieBanner() {
                   <label className="flex items-center justify-between gap-3">
                     <span>
                       <strong className="text-foreground">Estatística</strong>
-                      <span className="block text-muted-foreground">Ajuda a perceber uso anónimo da app.</span>
+                      <span className="block text-muted-foreground">
+                        Cloudflare Web Analytics (visitas únicas, páginas, referrers) — sem cookies de tracking.
+                      </span>
                     </span>
                     <input
                       type="checkbox"

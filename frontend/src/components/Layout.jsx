@@ -1,6 +1,7 @@
 import React from 'react';
 import InstallBanner from '@/components/common/InstallBanner';
 import CookieBanner from '@/components/common/CookieBanner';
+import CloudflareAnalytics from '@/components/common/CloudflareAnalytics';
 import ForceUpdateBanner from '@/components/common/ForceUpdateBanner';
 
 export default function Layout({ children }) {
@@ -19,6 +20,7 @@ export default function Layout({ children }) {
       <InstallBanner />
       {children}
       <CookieBanner />
+      <CloudflareAnalytics />
     </div>
   );
 }
