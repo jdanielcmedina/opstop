@@ -409,29 +409,40 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col w-full max-w-full overflow-x-hidden">
-      {/* Header (only for authenticated users) */}
+      {/* Sticky chrome: header + filter stay fixed together */}
       {!authLoading && user && (
-        <Header
-          user={user}
-          userProfile={userProfile}
-          viewMode={view}
-          onViewModeChange={setView}
-          onRefresh={handleRefresh}
-          onLogout={logout}
-          onViewProfile={(email, userId) => {
-            setSelectedProfileEmail(email);
-            setSelectedProfileUserId(userId);
-            setShowProfileModal(true);
-          }}
-          onViewProfileOld={(email) => {
-            setSelectedProfileEmail(email);
-            setShowProfileModal(true);
-          }}
-        />
+        <div className="sticky top-0 z-50 bg-background/95 backdrop-blur-sm border-b border-border/50 safe-area-top">
+          <Header
+            embedded
+            user={user}
+            userProfile={userProfile}
+            viewMode={view}
+            onViewModeChange={setView}
+            onRefresh={handleRefresh}
+            onLogout={logout}
+            onViewProfile={(email, userId) => {
+              setSelectedProfileEmail(email);
+              setSelectedProfileUserId(userId);
+              setShowProfileModal(true);
+            }}
+            onViewProfileOld={(email) => {
+              setSelectedProfileEmail(email);
+              setShowProfileModal(true);
+            }}
+          />
+          <FilterBar
+            embedded
+            selectedCategory={filter}
+            onCategoryChange={setFilter}
+            sortBy={sortBy}
+            onSortByChange={setSortBy}
+            userLocation={userLocation}
+          />
+        </div>
       )}
 
-      {/* Content */}
-      <main className="flex-1 relative overflow-y-auto">
+      {/* Content — document scroll so sticky chrome works */}
+      <main className="flex-1 relative">
         {authLoading ? (
           <div className="flex items-center justify-center h-full min-h-[60vh]">
             <Loader2 className="h-8 w-8 text-primary animate-spin" />
@@ -553,7 +564,7 @@ export default function Home() {
                   <h2 className="text-xl font-bold text-foreground">Pronto a conduzir com mais informação?</h2>
                   <p className="text-sm text-muted-foreground max-w-md mx-auto">
                     Cria conta em menos de um minuto. O link de acesso chega ao teu email.
-                    Depois podes evoluir para Premium e tirar mais partido do mapa e alertas.
+                    Estamos em BETA — funcionalidades e planos pagos chegam mais tarde.
                   </p>
                   <div className="flex flex-col sm:flex-row gap-2 justify-center">
                     <Button
@@ -561,13 +572,6 @@ export default function Home() {
                       className="h-12 px-8 bg-primary text-white hover:bg-primary/90 font-semibold"
                     >
                       Começar agora
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="h-12 px-6"
-                      onClick={() => { window.location.href = '/subscription'; }}
-                    >
-                      Ver Premium
                     </Button>
                   </div>
                 </div>
@@ -578,17 +582,6 @@ export default function Home() {
           </div>
         ) : (
           <>
-            {/* Filter Bar - Mobile (sticky below header) */}
-            <div className="lg:hidden sticky top-16 z-40">
-              <FilterBar
-                selectedCategory={filter}
-                onCategoryChange={setFilter}
-                sortBy={sortBy}
-                onSortByChange={setSortBy}
-                userLocation={userLocation}
-              />
-            </div>
-
             <AnimatePresence mode="wait">
               {view === 'feed' ? (
                 <motion.div
@@ -596,19 +589,8 @@ export default function Home() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4 lg:py-6 w-full"
+                  className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3 lg:py-4 w-full"
                 >
-                  {/* Desktop Filter Bar - Full width */}
-                  <div className="hidden lg:block mb-6 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8">
-                    <FilterBar
-                      selectedCategory={filter}
-                      onCategoryChange={setFilter}
-                      sortBy={sortBy}
-                      onSortByChange={setSortBy}
-                      userLocation={userLocation}
-                    />
-                  </div>
-
                   <div className="flex gap-4 md:gap-6">
                     {/* Main Feed */}
                     <div className="flex-1 max-w-3xl mx-auto lg:mx-0 lg:mr-0 min-w-0">

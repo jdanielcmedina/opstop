@@ -3,6 +3,7 @@ import InstallBanner from '@/components/common/InstallBanner';
 import CookieBanner from '@/components/common/CookieBanner';
 import CloudflareAnalytics from '@/components/common/CloudflareAnalytics';
 import ForceUpdateBanner from '@/components/common/ForceUpdateBanner';
+import BetaBanner from '@/components/common/BetaBanner';
 
 export default function Layout({ children }) {
   return (
@@ -17,6 +18,7 @@ export default function Layout({ children }) {
         }
       `}</style>
       <ForceUpdateBanner />
+      <BetaBanner />
       <InstallBanner />
       {children}
       <CookieBanner />

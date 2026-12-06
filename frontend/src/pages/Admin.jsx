@@ -17,6 +17,7 @@ import AdsAdminPanel from '@/components/ads/AdsAdminPanel';
 import AdminOpsDashboard from '@/components/admin/AdminOpsDashboard';
 import AdminTicketsPanel from '@/components/admin/AdminTicketsPanel';
 import AdminUsersAnalytics from '@/components/admin/AdminUsersAnalytics';
+import { PREMIUM_ENABLED } from '@/config/features';
 
 function isStaff(user) {
   const role = (user?.role || '').toLowerCase();
@@ -97,12 +98,14 @@ export default function Admin() {
       setConflicts(flagRes.data.conflicts || []);
       setAdminComments(commentsRes.data.comments || []);
       if (isAdmin) {
-        const [usersRes, subRes] = await Promise.all([
-          api.get(buildUsersQuery()).catch(() => ({ data: { users: [] } })),
-          api.get('/admin/subscriptions?filter=paid&limit=80').catch(() => ({ data: { subscriptions: [] } })),
-        ]);
+        const usersRes = await api.get(buildUsersQuery()).catch(() => ({ data: { users: [] } }));
         setUsers(usersRes.data.users || []);
-        setSubscriptions(subRes.data.subscriptions || []);
+        if (PREMIUM_ENABLED) {
+          const subRes = await api.get('/admin/subscriptions?filter=paid&limit=80').catch(() => ({ data: { subscriptions: [] } }));
+          setSubscriptions(subRes.data.subscriptions || []);
+        } else {
+          setSubscriptions([]);
+        }
       }
     } catch (err) {
       setError(err.response?.data?.error?.message || err.response?.data?.error || err.message || 'Erro ao carregar painel');
@@ -278,7 +281,7 @@ export default function Admin() {
             {isAdmin && <TabsTrigger value="analytics" className="text-[11px] px-2"><BarChart3 className="h-3.5 w-3.5 mr-1" />Analytics</TabsTrigger>}
             <TabsTrigger value="tickets" className="text-[11px] px-2"><LifeBuoy className="h-3.5 w-3.5 mr-1" />Tickets</TabsTrigger>
             {isAdmin && <TabsTrigger value="users" className="text-[11px] px-2"><Users className="h-3.5 w-3.5 mr-1" />Users</TabsTrigger>}
-            {isAdmin && <TabsTrigger value="plans" className="text-[11px] px-2"><Crown className="h-3.5 w-3.5 mr-1" />Planos</TabsTrigger>}
+            {isAdmin && PREMIUM_ENABLED && <TabsTrigger value="plans" className="text-[11px] px-2"><Crown className="h-3.5 w-3.5 mr-1" />Planos</TabsTrigger>}
             {isAdmin && <TabsTrigger value="ads" className="text-[11px] px-2"><Megaphone className="h-3.5 w-3.5 mr-1" />Ads</TabsTrigger>}
             <TabsTrigger value="moderation" className="text-[11px] px-2"><AlertTriangle className="h-3.5 w-3.5 mr-1" />Mod</TabsTrigger>
             <TabsTrigger value="reports" className="text-[11px] px-2"><Flag className="h-3.5 w-3.5 mr-1" />Denúncias</TabsTrigger>
@@ -311,7 +314,7 @@ export default function Admin() {
             </TabsContent>
           )}
 
-          {isAdmin && (
+          {isAdmin && PREMIUM_ENABLED && (
             <TabsContent value="plans" className="space-y-3 mt-4">
               <Card className="shadow-none border-border/60">
                 <CardHeader className="pb-2">
@@ -360,12 +363,12 @@ export default function Admin() {
                   ['all', 'Todos'],
                   ['last_seen', 'Último acesso'],
                   ['banned', 'Banidos'],
-                  ['premium', 'Premium'],
-                  ['plus', 'Plus'],
-                  ['free', 'Free'],
+                  PREMIUM_ENABLED && ['premium', 'Premium'],
+                  PREMIUM_ENABLED && ['plus', 'Plus'],
+                  PREMIUM_ENABLED && ['free', 'Free'],
                   ['admin', 'Admins'],
                   ['moderator', 'Mods'],
-                ].map(([id, label]) => (
+                ].filter(Boolean).map(([id, label]) => (
                   <Button
                     key={id}
                     size="sm"
@@ -404,9 +407,13 @@ export default function Admin() {
                       <Button size="sm" variant="destructive" onClick={() => banUser(selectedUser, !detail.user?.is_banned)}>
                         <Ban className="h-4 w-4 mr-1" /> {detail.user?.is_banned ? 'Desbanir' : 'Banir'}
                       </Button>
-                      <Button size="sm" variant="secondary" disabled={busyId === `plan-${selectedUser}`} onClick={() => setPlanQuick(selectedUser, 'plus')}>Plus</Button>
-                      <Button size="sm" disabled={busyId === `plan-${selectedUser}`} onClick={() => setPlanQuick(selectedUser, 'premium')}>Premium</Button>
-                      <Button size="sm" variant="outline" disabled={busyId === `plan-${selectedUser}`} onClick={() => setPlanQuick(selectedUser, 'free')}>Free</Button>
+                      {PREMIUM_ENABLED && (
+                        <>
+                          <Button size="sm" variant="secondary" disabled={busyId === `plan-${selectedUser}`} onClick={() => setPlanQuick(selectedUser, 'plus')}>Plus</Button>
+                          <Button size="sm" disabled={busyId === `plan-${selectedUser}`} onClick={() => setPlanQuick(selectedUser, 'premium')}>Premium</Button>
+                          <Button size="sm" variant="outline" disabled={busyId === `plan-${selectedUser}`} onClick={() => setPlanQuick(selectedUser, 'free')}>Free</Button>
+                        </>
+                      )}
                     </div>
 
                     {editing ? (
@@ -457,15 +464,17 @@ export default function Admin() {
                             <option value="admin">admin</option>
                           </select>
                         </div>
-                        <div className="space-y-1">
-                          <Label className="text-xs">Subscrição</Label>
-                          <select className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm" value={edit.subscription_status} onChange={(e) => setEdit({ ...edit, subscription_status: e.target.value })}>
-                            <option value="free">free</option>
-                            <option value="plus">plus</option>
-                            <option value="premium">premium</option>
-                          </select>
-                          <p className="text-[10px] text-muted-foreground">Ativa Plus/Premium depois do ticket de suporte.</p>
-                        </div>
+                        {PREMIUM_ENABLED && (
+                          <div className="space-y-1">
+                            <Label className="text-xs">Subscrição</Label>
+                            <select className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm" value={edit.subscription_status} onChange={(e) => setEdit({ ...edit, subscription_status: e.target.value })}>
+                              <option value="free">free</option>
+                              <option value="plus">plus</option>
+                              <option value="premium">premium</option>
+                            </select>
+                            <p className="text-[10px] text-muted-foreground">Ativa Plus/Premium depois do ticket de suporte.</p>
+                          </div>
+                        )}
                         <div className="sm:col-span-2">
                           <Button onClick={saveUser} disabled={busyId === 'save'}>
                             {busyId === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Save className="h-4 w-4 mr-1" /> Guardar</>}

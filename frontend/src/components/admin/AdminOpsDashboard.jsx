@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { PREMIUM_ENABLED } from '@/config/features';
 
 function Metric({ label, value, hint, onClick }) {
   return (
@@ -32,7 +33,7 @@ export default function AdminOpsDashboard({ overview, onGoTab, isAdmin }) {
             <TrendingUp className="h-4 w-4 text-primary" /> Centro de operações
           </CardTitle>
           <CardDescription>
-            Vista geral para gerir crescimento: filas, planos, conteúdo e publicidade.
+            Vista geral para gerir crescimento: filas, conteúdo e publicidade{PREMIUM_ENABLED ? ', planos' : ''}.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -45,7 +46,9 @@ export default function AdminOpsDashboard({ overview, onGoTab, isAdmin }) {
             <Metric label="Denúncias" value={o.pendingReports} hint="pendentes" onClick={() => onGoTab('reports')} />
             <Metric label="Banidos" value={o.banned} onClick={() => onGoTab('users')} />
             <Metric label="Staff" value={o.staff} onClick={() => onGoTab('users')} />
-            <Metric label="Pagos (Plus+Prem)" value={o.paidUsers} hint={`${o.pendingPayments || 0} a confirmar`} onClick={() => onGoTab('plans')} />
+            {PREMIUM_ENABLED && (
+              <Metric label="Pagos (Plus+Prem)" value={o.paidUsers} hint={`${o.pendingPayments || 0} a confirmar`} onClick={() => onGoTab('plans')} />
+            )}
             {isAdmin && (
               <>
                 <Metric label="Ads ativos" value={o.activeAds} hint={`${o.inactiveAds || 0} inativos`} onClick={() => onGoTab('ads')} />
@@ -102,7 +105,7 @@ export default function AdminOpsDashboard({ overview, onGoTab, isAdmin }) {
               { tab: 'tickets', icon: LifeBuoy, label: 'Tickets suporte' },
               isAdmin && { tab: 'analytics', icon: BarChart3, label: 'Analytics users' },
               isAdmin && { tab: 'users', icon: Users, label: 'Users / ban / roles' },
-              isAdmin && { tab: 'plans', icon: Crown, label: 'Planos & pagamentos' },
+              isAdmin && PREMIUM_ENABLED && { tab: 'plans', icon: Crown, label: 'Planos & pagamentos' },
               isAdmin && { tab: 'ads', icon: Megaphone, label: 'Publicidade' },
               { tab: 'reports', icon: Flag, label: 'Denúncias' },
               { tab: 'moderation', icon: Ban, label: 'Moderação IA/keywords' },
@@ -124,10 +127,13 @@ export default function AdminOpsDashboard({ overview, onGoTab, isAdmin }) {
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground space-y-2 leading-relaxed">
             <p>1. Começa sempre pelas <strong className="text-foreground">denúncias</strong> e flags de moderação.</p>
-            <p>2. Responde <strong className="text-foreground">tickets</strong> (1.º reply envia email) e ativa Plus/Premium no user.</p>
+            <p>2. Responde <strong className="text-foreground">tickets</strong> (1.º reply envia email).</p>
             <p>3. Gere <strong className="text-foreground">ads</strong>: criar, medir CTR, desativar campanhas mortas.</p>
-            <p>4. Usa pesquisa + filtros (banidos / plano / role) para localizar contas.</p>
+            <p>4. Usa pesquisa + filtros (banidos / role) para localizar contas.</p>
             <p>5. Nos logs, cruza IP/dispositivo se houver abuso ou multi-contas.</p>
+            {!PREMIUM_ENABLED && (
+              <p>Nota: Plus/Premium está desligado durante o BETA.</p>
+            )}
           </CardContent>
         </Card>
       </div>

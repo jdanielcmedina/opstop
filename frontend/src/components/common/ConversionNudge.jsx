@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Crown, Sparkles, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
+import { PREMIUM_ENABLED } from '@/config/features';
 
 const DISMISS_KEY = 'opstop-premium-nudge-dismissed';
 
@@ -12,6 +13,10 @@ export default function ConversionNudge({ user, userProfile, onRegister }) {
   const isPremium = plan === 'plus' || plan === 'premium' || plan === 'pro';
 
   useEffect(() => {
+    if (!PREMIUM_ENABLED) {
+      setVisible(false);
+      return;
+    }
     if (!user) {
       // Guest soft prompt after a short delay on authenticated shell only — guests use landing CTAs
       setVisible(false);
@@ -35,7 +40,7 @@ export default function ConversionNudge({ user, userProfile, onRegister }) {
     setVisible(false);
   };
 
-  if (!user || isPremium) return null;
+  if (!PREMIUM_ENABLED || !user || isPremium) return null;
 
   return (
     <AnimatePresence>

@@ -13,86 +13,73 @@ const CATEGORIES = [
   { id: 'verified', label: 'Verificados', icon: CheckCircle2, color: '#10b981' },
 ];
 
-export default function FilterBar({ 
-  selectedCategory, 
+const chipBase =
+  'flex items-center gap-1 px-2.5 py-1 rounded-full font-medium text-xs whitespace-nowrap transition-colors flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/50';
+
+export default function FilterBar({
+  selectedCategory,
   onCategoryChange,
   sortBy,
   onSortByChange,
-  userLocation
+  userLocation,
+  embedded = false,
 }) {
-  return (
-    <div className="bg-background/95 border-b border-border/50 sticky top-16 z-40 backdrop-blur-sm lg:sticky lg:top-16">
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Desktop: All buttons in one row */}
-        <div className="hidden lg:flex items-center flex-wrap gap-2.5 lg:gap-3 py-4 justify-start overflow-visible px-1">
-          {CATEGORIES.map((category) => {
-            const Icon = category.icon;
-            const isActive = selectedCategory === category.id;
+  const renderChips = (extraClass = '') =>
+    CATEGORIES.map((category) => {
+      const Icon = category.icon;
+      const isActive = selectedCategory === category.id;
 
-            return (
-              <button
-                key={category.id}
-                onClick={() => onCategoryChange(category.id)}
-                className={`
-                  flex items-center gap-2 px-4 py-2.5 rounded-full font-semibold text-sm whitespace-nowrap
-                  transition-all duration-200 flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/50
-                  ${
-                    isActive
-                      ? 'bg-primary text-primary-foreground border-2 border-white/20 shadow-lg scale-105'
-                      : 'bg-muted text-muted-foreground border border-border hover:border-primary/30 hover:scale-105 hover:text-foreground'
-                  }
-                `}
-              >
-                <Icon className={`h-4 w-4 flex-shrink-0 ${isActive ? 'text-white' : ''}`} style={!isActive ? { color: category.color } : {}} />
-                <span>{category.label}</span>
-              </button>
-            );
-          })}
-          {sortBy !== undefined && (
-            <AdvancedFilters
-              sortBy={sortBy}
-              onSortByChange={onSortByChange}
-              userLocation={userLocation}
-              iconOnly={true}
-            />
-          )}
+      return (
+        <button
+          key={category.id}
+          onClick={() => onCategoryChange(category.id)}
+          className={`${chipBase} ${extraClass} ${
+            isActive
+              ? 'bg-primary text-primary-foreground border border-primary shadow-sm'
+              : 'bg-muted/80 text-muted-foreground border border-border hover:border-primary/30 hover:text-foreground'
+          }`}
+        >
+          <Icon
+            className={`h-3 w-3 flex-shrink-0 ${isActive ? 'text-white' : ''}`}
+            style={!isActive ? { color: category.color } : {}}
+          />
+          <span>{category.label}</span>
+        </button>
+      );
+    });
+
+  const sortControl =
+    sortBy !== undefined ? (
+      <AdvancedFilters
+        sortBy={sortBy}
+        onSortByChange={onSortByChange}
+        userLocation={userLocation}
+        iconOnly={true}
+        compact
+      />
+    ) : null;
+
+  return (
+    <div
+      className={
+        embedded
+          ? 'bg-transparent'
+          : 'bg-background/95 border-b border-border/50 backdrop-blur-sm'
+      }
+    >
+      <div className="max-w-[1600px] mx-auto px-3 sm:px-4 lg:px-6">
+        {/* Desktop: wrap chips in one compact row */}
+        <div className="hidden lg:flex items-center flex-wrap gap-1.5 py-1.5 justify-start">
+          {renderChips()}
+          {sortControl}
         </div>
 
-        {/* Mobile: Horizontal scroll with sort button */}
-        <div className="lg:hidden relative">
-          <div className="overflow-x-auto scrollbar-hide py-4 -mx-4 sm:-mx-6 px-4 sm:px-6 touch-pan-x">
-            <div className="flex items-center gap-2.5 min-w-max">
-              {CATEGORIES.map((category) => {
-                const Icon = category.icon;
-                const isActive = selectedCategory === category.id;
-
-                return (
-                  <button
-                    key={category.id}
-                    onClick={() => onCategoryChange(category.id)}
-                    className={`
-                      flex items-center gap-2 px-4 py-2.5 rounded-full font-semibold text-sm whitespace-nowrap
-                      transition-all duration-200 flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/50
-                      ${
-                        isActive
-                          ? 'bg-primary text-primary-foreground border-2 border-white/20 shadow-lg scale-105'
-                          : 'bg-muted text-muted-foreground border border-border active:scale-95'
-                      }
-                    `}
-                  >
-                    <Icon className={`h-4 w-4 flex-shrink-0 ${isActive ? 'text-white' : ''}`} style={!isActive ? { color: category.color } : {}} />
-                    <span>{category.label}</span>
-                  </button>
-                );
-              })}
-              {sortBy !== undefined && (
-                <AdvancedFilters
-                  sortBy={sortBy}
-                  onSortByChange={onSortByChange}
-                  userLocation={userLocation}
-                  iconOnly={true}
-                />
-              )}
+        {/* Mobile: horizontal scroll */}
+        <div className="lg:hidden">
+          <div className="overflow-x-auto scrollbar-hide py-1.5 -mx-3 sm:-mx-4 px-3 sm:px-4 touch-pan-x">
+            <div className="flex items-center gap-1.5 min-w-max">
+              {renderChips('active:scale-95')}
+              {sortControl}
             </div>
           </div>
         </div>

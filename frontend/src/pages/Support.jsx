@@ -11,12 +11,14 @@ import LoginModal from '@/components/common/LoginModal';
 import SiteFooter from '@/components/common/SiteFooter';
 import { createTicket, getTicket, listTickets, replyTicket, updateTicketStatus } from '@/services/tickets';
 
+import { PREMIUM_ENABLED } from '@/config/features';
+
 const CATEGORIES = [
   { id: 'support', label: 'Suporte', icon: LifeBuoy, hint: 'Conta, app, bugs, RGPD' },
-  { id: 'premium', label: 'Premium / Plus', icon: Crown, hint: 'Quero subscrever o opstop.org' },
+  PREMIUM_ENABLED && { id: 'premium', label: 'Premium / Plus', icon: Crown, hint: 'Quero subscrever o opstop.org' },
   { id: 'ads', label: 'Publicidade', icon: Megaphone, hint: 'Campanhas e parcerias' },
   { id: 'other', label: 'Outro', icon: MessageSquare, hint: 'Outros assuntos' },
-];
+].filter(Boolean);
 
 const statusLabel = {
   open: 'Aberto',
@@ -34,7 +36,11 @@ export default function Support() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [category, setCategory] = useState(params.get('category') || 'support');
+  const [category, setCategory] = useState(() => {
+    const raw = params.get('category') || 'support';
+    if (!PREMIUM_ENABLED && raw === 'premium') return 'support';
+    return raw;
+  });
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [reply, setReply] = useState('');
@@ -337,7 +343,9 @@ export default function Support() {
 
         <p className="text-[11px] text-muted-foreground leading-relaxed">
           Preferimos este canal em vez de WhatsApp: fica histórico na conta e a primeira resposta da OPSTOP gera um email único.
-          Podes também ir a <Link to="/subscription" className="text-primary underline">Planos</Link>.
+          {PREMIUM_ENABLED && (
+            <>Podes também ir a <Link to="/subscription" className="text-primary underline">Planos</Link>.</>
+          )}
         </p>
         <SiteFooter />
       </div>

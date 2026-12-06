@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import TermsModal from './TermsModal';
 import { openCookiePreferences } from './CookieBanner';
-import { LifeBuoy, Mail, Megaphone, Crown } from 'lucide-react';
+import { LifeBuoy, Mail, Megaphone } from 'lucide-react';
 import { SUPPORT_EMAIL, WIOT } from '@/utils/contacts';
 
 export default function SiteFooter({ className = '' }) {
@@ -40,12 +40,6 @@ export default function SiteFooter({ className = '' }) {
               className="text-muted-foreground hover:text-primary underline-offset-2 hover:underline"
             >
               Suporte
-            </Link>
-            <Link
-              to="/subscription"
-              className="text-muted-foreground hover:text-primary underline-offset-2 hover:underline"
-            >
-              Premium
             </Link>
           </div>
           <p className="text-center text-[11px] text-muted-foreground">
@@ -90,18 +84,6 @@ export default function SiteFooter({ className = '' }) {
               <div className="min-w-0">
                 <p className="font-medium text-sm">Suporte</p>
                 <p className="text-xs text-muted-foreground">Conta, app, privacidade</p>
-              </div>
-            </Link>
-
-            <Link
-              to="/support?category=premium&new=1"
-              onClick={() => setShowContact(false)}
-              className="flex items-center gap-3 rounded-xl border border-border p-3 hover:border-primary/40"
-            >
-              <Crown className="h-5 w-5 text-primary shrink-0" />
-              <div className="min-w-0">
-                <p className="font-medium text-sm">Subscrever Premium</p>
-                <p className="text-xs text-muted-foreground">Diz que pretendes subscrever o opstop.org</p>
               </div>
             </Link>
 

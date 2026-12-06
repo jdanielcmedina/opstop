@@ -8,7 +8,8 @@ export default function AdvancedFilters({
   sortBy,
   onSortByChange,
   userLocation,
-  iconOnly = false
+  iconOnly = false,
+  compact = false,
 }) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -23,10 +24,12 @@ export default function AdvancedFilters({
         <PopoverTrigger asChild>
               {iconOnly ? (
             <button
-              className="flex items-center justify-center p-2.5 rounded-full font-semibold text-sm transition-all duration-200 flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/50 bg-muted text-muted-foreground border border-border hover:border-primary/30 hover:bg-muted/80 hover:text-foreground"
+              className={`flex items-center justify-center rounded-full font-medium transition-all flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/50 bg-muted/80 text-muted-foreground border border-border hover:border-primary/30 hover:bg-muted hover:text-foreground ${
+                compact ? 'p-1.5' : 'p-2.5 text-sm'
+              }`}
               title="Ordenar"
             >
-              <Filter className="h-4 w-4" />
+              <Filter className={compact ? 'h-3 w-3' : 'h-4 w-4'} />
             </button>
           ) : (
             <Button

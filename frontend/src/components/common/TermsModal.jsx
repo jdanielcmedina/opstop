@@ -101,8 +101,9 @@ export default function TermsModal({ open, onOpenChange }) {
           <section>
             <h2 className="text-base font-semibold text-foreground mb-2">7. Planos Premium e pagamentos</h2>
             <p>
+              Durante a fase BETA, planos Premium/Plus podem não estar disponíveis para contratação.
               Funcionalidades Premium (ex.: filtros avançados no mapa, estatísticas, ausência de anúncios, limites alargados de mensagens/publicações,
-              distintivo de perfil) podem ser oferecidas mediante subscrição. Preços, duração, renovação e cancelamento constam da página de planos
+              distintivo de perfil) podem ser oferecidas mediante subscrição quando forem lançadas. Preços, duração, renovação e cancelamento constam da página de planos
               no momento da contratação. Salvo disposição legal imperativa de direito de resolução (se aplicável a consumidores em contratos à distância),
               conteúdos digitais fornecidos com consentimento expresso para início imediato podem limitar o direito de arrependimento nos termos do DL n.º 24/2014.
               Falhas de pagamento podem resultar em rebaixamento para o plano gratuito.

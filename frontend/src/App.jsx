@@ -12,6 +12,7 @@ import Messages from '@/pages/Messages';
 import Subscription from '@/pages/Subscription';
 import Support from '@/pages/Support';
 import Admin from '@/pages/Admin';
+import { PREMIUM_ENABLED } from '@/config/features';
 
 function App() {
   return (
@@ -27,13 +28,19 @@ function App() {
             <Route path="/profile" element={<Profile />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/messages" element={<Messages />} />
-            <Route path="/subscription" element={<Subscription />} />
+            <Route
+              path="/subscription"
+              element={PREMIUM_ENABLED ? <Subscription /> : <Navigate to="/" replace />}
+            />
             <Route path="/support" element={<Support />} />
             <Route path="/contacto" element={<Navigate to="/support" replace />} />
             <Route path="/contactos" element={<Navigate to="/support" replace />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/moderation" element={<Navigate to="/admin" replace />} />
-            <Route path="/premium" element={<Navigate to="/subscription" replace />} />
+            <Route
+              path="/premium"
+              element={<Navigate to={PREMIUM_ENABLED ? '/subscription' : '/'} replace />}
+            />
             {/* Legacy password routes → login */}
             <Route path="/reset-password" element={<Navigate to="/login" replace />} />
             <Route path="/settings/confirm-password" element={<Navigate to="/settings" replace />} />

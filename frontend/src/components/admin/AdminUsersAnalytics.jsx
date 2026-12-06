@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import api, { API_BASE_URL } from '@/config/api';
+import { PREMIUM_ENABLED } from '@/config/features';
 
 function avatarSrc(url) {
   if (!url) return null;
@@ -217,14 +218,16 @@ export default function AdminUsersAnalytics({ onOpenUser }) {
               </CardContent>
             </Card>
             <div className="space-y-3">
-              <Card className="shadow-none border-border/60">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">Por plano</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <RankBars rows={(data?.byPlan || []).map((p) => ({ ...p, label: p.plan }))} labelKey="label" />
-                </CardContent>
-              </Card>
+              {PREMIUM_ENABLED && (
+                <Card className="shadow-none border-border/60">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm">Por plano</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <RankBars rows={(data?.byPlan || []).map((p) => ({ ...p, label: p.plan }))} labelKey="label" />
+                  </CardContent>
+                </Card>
+              )}
               <Card className="shadow-none border-border/60">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm">Por veículo</CardTitle>

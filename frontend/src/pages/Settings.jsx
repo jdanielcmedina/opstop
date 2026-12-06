@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, Mail, Loader2, CheckCircle2, Trash2, Upload, Camera, Crown } from 'lucide-react';
+import { PREMIUM_ENABLED } from '@/config/features';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -212,10 +213,10 @@ export default function Settings() {
 
       <div className="px-4 pt-4">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-3 mb-4">
+          <TabsList className={`grid w-full mb-4 ${PREMIUM_ENABLED ? 'grid-cols-3' : 'grid-cols-2'}`}>
             <TabsTrigger value="profile">Perfil</TabsTrigger>
             <TabsTrigger value="account">Conta</TabsTrigger>
-            <TabsTrigger value="plan">Plano</TabsTrigger>
+            {PREMIUM_ENABLED && <TabsTrigger value="plan">Plano</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="profile" className="space-y-4">
@@ -410,23 +411,25 @@ export default function Settings() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="plan" className="space-y-4">
-            <Card className="border-border/60 shadow-none">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Crown className="h-4 w-4 text-primary" /> Plano atual
-                </CardTitle>
-                <CardDescription>
-                  Estás no plano <span className="text-foreground font-semibold uppercase">{plan}</span>
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button asChild className="w-full">
-                  <Link to="/subscription">Ver planos Premium</Link>
-                </Button>
-              </CardContent>
-            </Card>
-          </TabsContent>
+          {PREMIUM_ENABLED && (
+            <TabsContent value="plan" className="space-y-4">
+              <Card className="border-border/60 shadow-none">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Crown className="h-4 w-4 text-primary" /> Plano atual
+                  </CardTitle>
+                  <CardDescription>
+                    Estás no plano <span className="text-foreground font-semibold uppercase">{plan}</span>
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button asChild className="w-full">
+                    <Link to="/subscription">Ver planos Premium</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          )}
         </Tabs>
       </div>
 
