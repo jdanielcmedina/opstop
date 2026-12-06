@@ -110,25 +110,16 @@ function opstop_ticket_send_first_reply_email($database, $ticket, $replyBody) {
     }
 
     $name = $user['username'] ?: ($user['name'] ?: 'utilizador');
-    $subject = 'OPSTOP · Resposta ao teu pedido de suporte';
-    $safeSubject = htmlspecialchars((string)$ticket['subject'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $safeBody = nl2br(htmlspecialchars(mb_substr((string)$replyBody, 0, 2000), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
     $appUrl = defined('APP_URL') ? rtrim(APP_URL, '/') : 'https://opstop.org';
     $link = $appUrl . '/support?ticket=' . urlencode($ticket['id']);
 
-    $html = '<div style="font-family:sans-serif;line-height:1.5;color:#111">'
-        . '<p>Olá ' . htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . ',</p>'
-        . '<p>A equipa OPSTOP respondeu ao teu pedido <strong>' . $safeSubject . '</strong>.</p>'
-        . '<blockquote style="border-left:3px solid #ef4444;padding-left:12px;margin:16px 0;color:#333">' . $safeBody . '</blockquote>'
-        . '<p><a href="' . htmlspecialchars($link, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '" style="display:inline-block;background:#ef4444;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Ver conversa</a></p>'
-        . '<p style="font-size:12px;color:#666">Este é o único email automático deste ticket. Continuamos a conversa na app.</p>'
-        . '</div>';
-
-    $text = "Olá {$name},\n\nA OPSTOP respondeu ao teu pedido \"{$ticket['subject']}\".\n\n"
-        . mb_substr((string)$replyBody, 0, 2000) . "\n\nVer conversa: {$link}\n\n"
-        . "Este é o único email automático deste ticket.";
-
-    $ok = sendEmail($email, $subject, $html, $text);
+    $ok = sendTicketReplyEmail(
+        $email,
+        (string)$name,
+        (string)($ticket['subject'] ?? 'Pedido de suporte'),
+        (string)$replyBody,
+        $link
+    );
     if ($ok) {
         $database->update('support_tickets', [
             'first_reply_emailed' => 1,

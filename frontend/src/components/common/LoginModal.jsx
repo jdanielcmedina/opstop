@@ -147,11 +147,17 @@ export default function LoginModal({ open, onOpenChange, onSuccess }) {
 
             {magicLinkSuccess ? (
               <div className="space-y-3">
-                <div className="bg-green-500/10 border border-green-500/30 text-green-600 dark:text-green-400 text-sm p-3 rounded-lg">
-                  Enviámos um link para <strong className="text-foreground">{email}</strong>.
-                  {isLogin
-                    ? ' Abre o email e clica no link para entrares.'
-                    : ' Confirma o link no email para ativares a conta. Sem confirmação, o registo não fica completo.'}
+                <div className="bg-green-500/10 border border-green-500/30 text-green-600 dark:text-green-400 text-sm p-3 rounded-lg space-y-2">
+                  <p>
+                    Enviámos um link para <strong className="text-foreground">{email}</strong>.
+                    {isLogin
+                      ? ' Abre o email e clica no link para entrares.'
+                      : ' Confirma o link no email para ativares a conta. Sem confirmação, o registo não fica completo.'}
+                  </p>
+                  <p className="text-amber-700 dark:text-amber-400/90 text-xs leading-relaxed border-t border-green-500/20 pt-2">
+                    Não encontras o email? Verifica a pasta <strong>Spam / Lixo eletrónico / Promoções</strong>
+                    e marca o remetente como seguro para as próximas vezes.
+                  </p>
                 </div>
                 <Button type="button" variant="outline" className="w-full" onClick={() => setMagicLinkSuccess(false)}>
                   Usar outro email
@@ -244,6 +250,10 @@ export default function LoginModal({ open, onOpenChange, onSuccess }) {
                     <span className="flex items-center gap-2"><Mail className="h-4 w-4" /> Enviar link de acesso</span>
                   )}
                 </Button>
+                <p className="text-[11px] text-muted-foreground text-center leading-relaxed px-1">
+                  O email pode cair em <strong className="text-foreground/80">Spam</strong> ou Promoções —
+                  verifica essas pastas se não o vires na caixa de entrada.
+                </p>
               </form>
             )}
           </div>

@@ -67,6 +67,10 @@ export default function Login() {
           <div className="bg-green-500/10 border border-green-500/30 text-green-400 text-sm p-4 rounded-lg space-y-2">
             <p>Link enviado para <strong className="text-foreground">{email}</strong>.</p>
             <p>Abre o email e clica para entrares.</p>
+            <p className="text-amber-700 dark:text-amber-400/90 text-xs leading-relaxed border-t border-green-500/20 pt-2">
+              Não encontras o email? Verifica a pasta <strong>Spam / Lixo eletrónico / Promoções</strong>
+              e marca o remetente como seguro para as próximas vezes.
+            </p>
             <Button type="button" variant="outline" className="w-full mt-2" onClick={() => setSent(false)}>
               Usar outro email
             </Button>
@@ -98,6 +102,10 @@ export default function Login() {
             <Button type="submit" disabled={isLoading} className="w-full h-12">
               {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Enviar link de acesso'}
             </Button>
+            <p className="text-[11px] text-muted-foreground text-center leading-relaxed">
+              O email pode cair em <strong className="text-foreground/80">Spam</strong> ou Promoções —
+              verifica essas pastas se não o vires na caixa de entrada.
+            </p>
           </form>
         )}
       </div>
