@@ -45,7 +45,7 @@ const createEventIcon = (selected) =>
         align-items: center;
         justify-content: center;
         border: 2px solid ${selected ? 'hsl(var(--primary))' : '#ea580c'};
-        background: ${selected ? 'hsl(var(--primary))' : '#f97316'};
+        background: ${selected ? 'hsl(var(--primary))' : '#E02020'};
         color: white;
         font-size: 14px;
         box-shadow: 0 4px 12px rgba(0,0,0,0.25);

@@ -7,6 +7,7 @@ import {
   COOKIE_CONSENT_KEY,
   COOKIE_PREFS_KEY,
   emitCookiePrefsChanged,
+  emitCookieBannerState,
 } from '@/utils/cookieConsent';
 
 const OPEN_EVENT = 'opstop-open-cookies';
@@ -40,6 +41,10 @@ export default function CookieBanner() {
   }, []);
 
   useEffect(() => {
+    emitCookieBannerState(showBanner);
+  }, [showBanner]);
+
+  useEffect(() => {
     const open = () => {
       try {
         const prefs = JSON.parse(localStorage.getItem(COOKIE_PREFS_KEY) || '{}');
@@ -62,6 +67,7 @@ export default function CookieBanner() {
     emitCookiePrefsChanged(prefs);
     setShowBanner(false);
     setShowDetails(false);
+    emitCookieBannerState(false);
   };
 
   const acceptAll = () => {

@@ -11,8 +11,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { usePWAInstall } from '@/hooks/usePWAInstall';
+import {
+  COOKIE_BANNER_EVENT,
+  COOKIE_PREFS_EVENT,
+  hasCookieConsentDecision,
+} from '@/utils/cookieConsent';
 
-const OPEN_DELAY_MS = 2200;
+const AFTER_COOKIES_DELAY_MS = 900;
+const NO_COOKIES_DELAY_MS = 1800;
 
 function Step({ n, children }) {
   return (
@@ -37,15 +43,40 @@ export default function InstallBanner() {
   } = usePWAInstall();
   const [open, setOpen] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [cookiesClear, setCookiesClear] = useState(() => hasCookieConsentDecision());
 
   useEffect(() => {
-    if (!isInstallable || isInstalled) {
+    if (hasCookieConsentDecision()) {
+      setCookiesClear(true);
+    }
+    const onBanner = (e) => {
+      const active = !!(e?.detail && e.detail.active);
+      if (active) {
+        setCookiesClear(false);
+        setOpen(false);
+      } else {
+        // Banner closed — allow install after a short beat
+        setCookiesClear(true);
+      }
+    };
+    const onPrefs = () => setCookiesClear(true);
+    window.addEventListener(COOKIE_BANNER_EVENT, onBanner);
+    window.addEventListener(COOKIE_PREFS_EVENT, onPrefs);
+    return () => {
+      window.removeEventListener(COOKIE_BANNER_EVENT, onBanner);
+      window.removeEventListener(COOKIE_PREFS_EVENT, onPrefs);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isInstallable || isInstalled || !cookiesClear) {
       setOpen(false);
       return undefined;
     }
-    const t = setTimeout(() => setOpen(true), OPEN_DELAY_MS);
+    const delay = hasCookieConsentDecision() ? AFTER_COOKIES_DELAY_MS : NO_COOKIES_DELAY_MS;
+    const t = setTimeout(() => setOpen(true), delay);
     return () => clearTimeout(t);
-  }, [isInstallable, isInstalled]);
+  }, [isInstallable, isInstalled, cookiesClear]);
 
   const close = (remember = true) => {
     setOpen(false);
@@ -76,18 +107,18 @@ export default function InstallBanner() {
         else setOpen(true);
       }}
     >
-      <DialogContent className="sm:max-w-md p-0 overflow-hidden gap-0">
+      <DialogContent className="sm:max-w-md p-0 overflow-hidden gap-0 z-[70]">
         <div className="bg-primary text-primary-foreground px-5 pt-5 pb-4">
           <div className="flex items-start gap-3">
-            <div className="h-11 w-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-              <Smartphone className="h-6 w-6" />
+            <div className="h-11 w-11 rounded-xl bg-black/25 border border-white/10 flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="/icon-192x192.png" alt="" className="h-11 w-11 object-cover" />
             </div>
             <DialogHeader className="space-y-1 text-left">
               <DialogTitle className="text-lg text-primary-foreground">
                 Instala a OPSTOP no ecrã principal
               </DialogTitle>
               <DialogDescription className="text-primary-foreground/85 text-sm">
-                Detetámos {platformLabel}. Em 20 segundos ficas com a app como atalho — mais rápida e sempre à mão.
+                Detetámos {platformLabel}. Em poucos passos ficas com a app como atalho — mais rápida e sempre à mão.
               </DialogDescription>
             </DialogHeader>
           </div>
@@ -117,7 +148,7 @@ export default function InstallBanner() {
                   No Chrome, abre o menu <MoreVertical className="inline h-3.5 w-3.5 text-primary" /> (três pontos, canto superior).
                 </Step>
               )}
-              <Step n={canNativeInstall ? 2 : 2}>
+              <Step n={2}>
                 {canNativeInstall
                   ? <>Se preferires manualmente: menu <MoreVertical className="inline h-3.5 w-3.5 text-primary" /> → <strong>Instalar aplicação</strong> ou <strong>Adicionar ao ecrã principal</strong>.</>
                   : <>Escolhe <strong>Instalar aplicação</strong> ou <strong>Adicionar ao ecrã principal</strong>.</>}
