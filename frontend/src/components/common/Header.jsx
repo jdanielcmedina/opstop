@@ -168,6 +168,12 @@ export default function Header({ user, userProfile, viewMode, onViewModeChange, 
                   )}
                   <DropdownMenuItem 
                     className="text-foreground cursor-pointer focus:bg-muted"
+                    onClick={() => window.location.href = '/support'}
+                  >
+                    Suporte / Tickets
+                  </DropdownMenuItem>
+                  <DropdownMenuItem 
+                    className="text-foreground cursor-pointer focus:bg-muted"
                     onClick={() => window.location.href = '/subscription'}
                   >
                     Planos Premium

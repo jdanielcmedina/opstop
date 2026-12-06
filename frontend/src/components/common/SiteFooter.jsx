@@ -1,15 +1,9 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import TermsModal from './TermsModal';
 import { openCookiePreferences } from './CookieBanner';
-import { Mail, MessageCircle } from 'lucide-react';
-import {
-  SUPPORT_EMAIL,
-  WHATSAPP_DISPLAY,
-  WIOT,
-  adsWhatsAppUrl,
-  premiumWhatsAppUrl,
-  supportWhatsAppUrl,
-} from '@/utils/contacts';
+import { LifeBuoy, Mail, Megaphone, Crown } from 'lucide-react';
+import { SUPPORT_EMAIL, WIOT } from '@/utils/contacts';
 
 export default function SiteFooter({ className = '' }) {
   const [showTerms, setShowTerms] = useState(false);
@@ -41,12 +35,18 @@ export default function SiteFooter({ className = '' }) {
             >
               <Mail className="h-3.5 w-3.5" /> Contactos
             </button>
-            <a
-              href="/subscription"
+            <Link
+              to="/support"
+              className="text-muted-foreground hover:text-primary underline-offset-2 hover:underline"
+            >
+              Suporte
+            </Link>
+            <Link
+              to="/subscription"
               className="text-muted-foreground hover:text-primary underline-offset-2 hover:underline"
             >
               Premium
-            </a>
+            </Link>
           </div>
           <p className="text-center text-[11px] text-muted-foreground">
             OPSTOP · alertas comunitários de trânsito em Portugal
@@ -78,47 +78,44 @@ export default function SiteFooter({ className = '' }) {
           >
             <h3 className="text-lg font-bold">Contactos</h3>
             <p className="text-sm text-muted-foreground">
-              Premium, publicidade/parcerias ou suporte — fala connosco por WhatsApp.
+              Usa o canal de tickets na app. Na primeira resposta da OPSTOP recebes um email (só uma vez por pedido).
             </p>
 
-            <a
-              href={supportWhatsAppUrl()}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              to="/support?category=support&new=1"
+              onClick={() => setShowContact(false)}
               className="flex items-center gap-3 rounded-xl border border-border p-3 hover:border-primary/40"
             >
-              <MessageCircle className="h-5 w-5 text-emerald-500 shrink-0" />
+              <LifeBuoy className="h-5 w-5 text-primary shrink-0" />
               <div className="min-w-0">
-                <p className="font-medium text-sm">WhatsApp {WHATSAPP_DISPLAY}</p>
-                <p className="text-xs text-muted-foreground">Suporte e questões de conta</p>
+                <p className="font-medium text-sm">Suporte</p>
+                <p className="text-xs text-muted-foreground">Conta, app, privacidade</p>
               </div>
-            </a>
+            </Link>
 
-            <a
-              href={premiumWhatsAppUrl()}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              to="/support?category=premium&new=1"
+              onClick={() => setShowContact(false)}
               className="flex items-center gap-3 rounded-xl border border-border p-3 hover:border-primary/40"
             >
-              <MessageCircle className="h-5 w-5 text-primary shrink-0" />
+              <Crown className="h-5 w-5 text-primary shrink-0" />
               <div className="min-w-0">
                 <p className="font-medium text-sm">Subscrever Premium</p>
                 <p className="text-xs text-muted-foreground">Diz que pretendes subscrever o opstop.org</p>
               </div>
-            </a>
+            </Link>
 
-            <a
-              href={adsWhatsAppUrl()}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              to="/support?category=ads&new=1"
+              onClick={() => setShowContact(false)}
               className="flex items-center gap-3 rounded-xl border border-border p-3 hover:border-primary/40"
             >
-              <MessageCircle className="h-5 w-5 text-primary shrink-0" />
+              <Megaphone className="h-5 w-5 text-primary shrink-0" />
               <div className="min-w-0">
                 <p className="font-medium text-sm">Publicidade / parcerias</p>
                 <p className="text-xs text-muted-foreground">Campanhas no feed e sidebar</p>
               </div>
-            </a>
+            </Link>
 
             <a
               href={`mailto:${SUPPORT_EMAIL}?subject=Contacto%20OPSTOP`}

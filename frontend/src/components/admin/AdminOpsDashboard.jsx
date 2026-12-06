@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   AlertTriangle, Ban, Crown, Flag, History, Megaphone, MessageSquare,
-  TrendingUp, Users, FileText, ArrowRight, CheckCircle2,
+  TrendingUp, Users, FileText, ArrowRight, CheckCircle2, LifeBuoy,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -98,6 +98,7 @@ export default function AdminOpsDashboard({ overview, onGoTab, isAdmin }) {
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-2">
             {[
+              { tab: 'tickets', icon: LifeBuoy, label: 'Tickets suporte' },
               isAdmin && { tab: 'users', icon: Users, label: 'Users / ban / roles' },
               isAdmin && { tab: 'plans', icon: Crown, label: 'Planos & pagamentos' },
               isAdmin && { tab: 'ads', icon: Megaphone, label: 'Publicidade' },
@@ -121,7 +122,7 @@ export default function AdminOpsDashboard({ overview, onGoTab, isAdmin }) {
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground space-y-2 leading-relaxed">
             <p>1. Começa sempre pelas <strong className="text-foreground">denúncias</strong> e flags de moderação.</p>
-            <p>2. Confirma <strong className="text-foreground">subscrições</strong> (WhatsApp → ativar Plus/Premium no user).</p>
+            <p>2. Responde <strong className="text-foreground">tickets</strong> (1.º reply envia email) e ativa Plus/Premium no user.</p>
             <p>3. Gere <strong className="text-foreground">ads</strong>: criar, medir CTR, desativar campanhas mortas.</p>
             <p>4. Usa pesquisa + filtros (banidos / plano / role) para localizar contas.</p>
             <p>5. Nos logs, cruza IP/dispositivo se houver abuso ou multi-contas.</p>

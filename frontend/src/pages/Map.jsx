@@ -13,6 +13,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
+import { getMapTileConfig } from '@/utils/mapTiles';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -319,12 +320,9 @@ export default function MapPage() {
           style={{ height: '100%', zIndex: 0 }}
         >
           <TileLayer
-            attribution='&copy; OpenStreetMap &copy; CARTO'
-            url={
-              isDark
-                ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-                : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
-            }
+            attribution={getMapTileConfig(isDark).attribution}
+            url={getMapTileConfig(isDark).url}
+            maxZoom={getMapTileConfig(isDark).maxZoom}
           />
           <ChangeMapView center={mapCenter} zoom={mapZoom} />
           {userLocation && (

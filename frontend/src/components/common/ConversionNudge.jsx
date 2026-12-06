@@ -56,7 +56,7 @@ export default function ConversionNudge({ user, userProfile, onRegister }) {
                   Desbloqueia o Premium <Sparkles className="h-3.5 w-3.5 text-primary" />
                 </p>
                 <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                  Mapa avançado, menos anúncios e distintivo no perfil. Subscreve via WhatsApp em Planos.
+                  Mapa avançado, menos anúncios e distintivo no perfil. Pede Premium via ticket de suporte.
                 </p>
               </div>
               <button type="button" onClick={dismiss} className="p-1 text-muted-foreground hover:text-foreground" aria-label="Fechar">
@@ -64,8 +64,8 @@ export default function ConversionNudge({ user, userProfile, onRegister }) {
               </button>
             </div>
             <div className="flex gap-2">
-              <Button className="flex-1 h-10" onClick={() => { window.location.href = '/subscription'; }}>
-                WhatsApp / planos
+              <Button className="flex-1 h-10" onClick={() => { window.location.href = '/support?category=premium&new=1'; }}>
+                Pedir Premium
               </Button>
               <Button variant="outline" className="h-10" onClick={dismiss}>
                 Agora não

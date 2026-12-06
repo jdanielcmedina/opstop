@@ -159,7 +159,7 @@ export default function AdsAdminPanel() {
             {editingId ? 'Editar anúncio' : 'Novo anúncio'}
           </CardTitle>
           <CardDescription>
-            Feed ou sidebar · nacional ou por distrito. Pedidos comerciais: WhatsApp +351 929 327 538.
+            Feed ou sidebar · nacional ou por distrito. Pedidos comerciais: tickets em Suporte (categoria Publicidade).
           </CardDescription>
         </CardHeader>
         <CardContent>

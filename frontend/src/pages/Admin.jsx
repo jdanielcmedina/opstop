@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Loader2, Shield, Trash2, Users, Flag, FileText, Ban, CheckCircle2, XCircle,
-  History, AlertTriangle, Pencil, Save, X, Megaphone, LayoutDashboard, Crown, MessageSquare,
+  History, AlertTriangle, Pencil, Save, X, Megaphone, LayoutDashboard, Crown, MessageSquare, LifeBuoy,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,6 +15,7 @@ import api, { API_BASE_URL } from '@/config/api';
 import { AGE_BRACKETS, DISTRICTS, GENDERS, VEHICLE_TYPES } from '@/utils/profileOptions';
 import AdsAdminPanel from '@/components/ads/AdsAdminPanel';
 import AdminOpsDashboard from '@/components/admin/AdminOpsDashboard';
+import AdminTicketsPanel from '@/components/admin/AdminTicketsPanel';
 
 function isStaff(user) {
   const role = (user?.role || '').toLowerCase();
@@ -131,7 +132,7 @@ export default function Admin() {
         subscription_payment_status: plan === 'free' ? 'none' : 'active',
         subscription_notes: plan === 'free'
           ? null
-          : `Ativado manualmente (WhatsApp) em ${new Date().toISOString().slice(0, 10)}`,
+          : `Ativado manualmente (ticket suporte) em ${new Date().toISOString().slice(0, 10)}`,
       });
       await loadAll();
       if (selectedUser === userId) await openUser(userId);
@@ -272,6 +273,7 @@ export default function Admin() {
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="flex w-full flex-wrap h-auto gap-1 justify-start">
             <TabsTrigger value="ops" className="text-[11px] px-2"><LayoutDashboard className="h-3.5 w-3.5 mr-1" />Ops</TabsTrigger>
+            <TabsTrigger value="tickets" className="text-[11px] px-2"><LifeBuoy className="h-3.5 w-3.5 mr-1" />Tickets</TabsTrigger>
             {isAdmin && <TabsTrigger value="users" className="text-[11px] px-2"><Users className="h-3.5 w-3.5 mr-1" />Users</TabsTrigger>}
             {isAdmin && <TabsTrigger value="plans" className="text-[11px] px-2"><Crown className="h-3.5 w-3.5 mr-1" />Planos</TabsTrigger>}
             {isAdmin && <TabsTrigger value="ads" className="text-[11px] px-2"><Megaphone className="h-3.5 w-3.5 mr-1" />Ads</TabsTrigger>}
@@ -290,6 +292,10 @@ export default function Admin() {
             )}
           </TabsContent>
 
+          <TabsContent value="tickets" className="mt-4">
+            <AdminTicketsPanel />
+          </TabsContent>
+
           {isAdmin && (
             <TabsContent value="ads" className="mt-4">
               <AdsAdminPanel />
@@ -300,9 +306,9 @@ export default function Admin() {
             <TabsContent value="plans" className="space-y-3 mt-4">
               <Card className="shadow-none border-border/60">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-base">Subscrições (WhatsApp → ativação manual)</CardTitle>
+                  <CardTitle className="text-base">Subscrições (ticket → ativação manual)</CardTitle>
                   <CardDescription>
-                    Quando alguém pedir Plus/Premium no WhatsApp (+351 929 327 538), confirma o email e ativa aqui o plano.
+                    Quando alguém pedir Plus/Premium via Suporte, confirma o email no ticket e ativa aqui o plano.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2">
@@ -448,7 +454,7 @@ export default function Admin() {
                             <option value="plus">plus</option>
                             <option value="premium">premium</option>
                           </select>
-                          <p className="text-[10px] text-muted-foreground">Ativa Plus/Premium depois do contacto WhatsApp.</p>
+                          <p className="text-[10px] text-muted-foreground">Ativa Plus/Premium depois do ticket de suporte.</p>
                         </div>
                         <div className="sm:col-span-2">
                           <Button onClick={saveUser} disabled={busyId === 'save'}>

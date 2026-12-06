@@ -12,7 +12,8 @@ import {
   Users,
   MapPinned,
   Smartphone,
-  Lock
+  Lock,
+  Navigation,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import PostCard from '@/components/feed/PostCard';
@@ -49,6 +50,7 @@ export default function Home() {
   const [authorsReputation, setAuthorsReputation] = useState({});
   const [selectedDistricts, setSelectedDistricts] = useState(prefs.selectedDistricts || []);
   const [feedAds, setFeedAds] = useState([]);
+  const [locateToken, setLocateToken] = useState(0);
   
   // Advanced filters
   const [sortBy, setSortBy] = useState(prefs.sortBy || 'recent');
@@ -684,6 +686,7 @@ export default function Home() {
                     onSelectPost={setSelectedMapPost}
                     userLocation={userLocation}
                     reactions={reactionsMap}
+                    locateToken={locateToken}
                   />
                 </motion.div>
               )}
@@ -694,24 +697,33 @@ export default function Home() {
 
       <ConversionNudge user={user} userProfile={userProfile} />
 
-      {/* FAB (only for authenticated users) — plain button avoids size padding clipping the + */}
+      {/* FAB stack: locate (map only) + create — same size, stacked */}
       {!authLoading && user && (
-        <motion.div
-          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 safe-area-bottom"
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-        >
-          <button
-            type="button"
-            onClick={() => setShowCreateModal(true)}
-            aria-label="Criar publicação"
-            className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-white shadow-lg shadow-primary/30 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Plus className="h-7 w-7 stroke-[2.5] text-white" stroke="currentColor" />
-          </button>
-        </motion.div>
+        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 safe-area-bottom flex flex-col items-center gap-3">
+          {view === 'map' && userLocation && (
+            <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+              <button
+                type="button"
+                onClick={() => setLocateToken((n) => n + 1)}
+                aria-label="Centrar na minha localização"
+                title="Centrar na minha localização"
+                className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-lg hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Navigation className="h-6 w-6" />
+              </button>
+            </motion.div>
+          )}
+          <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(true)}
+              aria-label="Criar publicação"
+              className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-white shadow-lg shadow-primary/30 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="h-7 w-7 stroke-[2.5] text-white" stroke="currentColor" />
+            </button>
+          </motion.div>
+        </div>
       )}
 
       {/* Create Post Modal */}

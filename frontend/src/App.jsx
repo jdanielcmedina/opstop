@@ -10,6 +10,7 @@ import Profile from '@/pages/Profile';
 import Settings from '@/pages/Settings';
 import Messages from '@/pages/Messages';
 import Subscription from '@/pages/Subscription';
+import Support from '@/pages/Support';
 import Admin from '@/pages/Admin';
 
 function App() {
@@ -27,6 +28,9 @@ function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/messages" element={<Messages />} />
             <Route path="/subscription" element={<Subscription />} />
+            <Route path="/support" element={<Support />} />
+            <Route path="/contacto" element={<Navigate to="/support" replace />} />
+            <Route path="/contactos" element={<Navigate to="/support" replace />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/moderation" element={<Navigate to="/admin" replace />} />
             <Route path="/premium" element={<Navigate to="/subscription" replace />} />

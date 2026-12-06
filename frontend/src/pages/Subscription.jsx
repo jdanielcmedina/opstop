@@ -1,17 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Check, Crown, Loader2, Map, MessageCircle, Sparkles, Ban } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Check, Crown, Loader2, Map, MessageCircle, Sparkles, Ban, LifeBuoy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/hooks/useAuth';
 import api from '@/config/api';
 import SiteFooter from '@/components/common/SiteFooter';
 import LoginModal from '@/components/common/LoginModal';
-import {
-  WHATSAPP_DISPLAY,
-  adsWhatsAppUrl,
-  premiumWhatsAppUrl,
-} from '@/utils/contacts';
 
 const PLANS = [
   {
@@ -79,21 +74,13 @@ export default function Subscription() {
     }
   }, [user, authLoading]);
 
-  const openPremiumWhatsApp = (planName) => {
+  const openSupportTicket = (planName) => {
     if (!user) {
       setShowLogin(true);
       return;
     }
-    const url = premiumWhatsAppUrl(user.email || '');
-    // Prefer explicit plan mention
-    const withPlan = url.includes('text=')
-      ? url.replace(
-          encodeURIComponent('Olá! Pretendo subscrever o opstop.org (plano Premium/Plus). O meu email de conta é: '),
-          encodeURIComponent(`Olá! Pretendo subscrever o opstop.org (plano ${planName}). O meu email de conta é: `)
-        )
-      : url;
-    window.open(withPlan, '_blank', 'noopener,noreferrer');
-    setSuccess(`Abre o WhatsApp (${WHATSAPP_DISPLAY}) e confirma a mensagem para ativarmos o ${planName}.`);
+    navigate(`/support?category=premium&new=1`);
+    setSuccess(`Abre o ticket e indica que pretendes o plano ${planName} no opstop.org.`);
   };
 
   const chooseFree = async () => {
@@ -144,7 +131,7 @@ export default function Subscription() {
             </CardTitle>
             <CardDescription>
               Premium desbloqueia ferramentas para quem usa a OPSTOP todos os dias na estrada.
-              A ativação é feita manualmente após contacto por WhatsApp.
+              A ativação é feita pela equipa após um ticket de suporte.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
@@ -155,23 +142,23 @@ export default function Subscription() {
           </CardContent>
         </Card>
 
-        <Card className="border-emerald-500/30 shadow-none bg-emerald-500/5">
+        <Card className="border-primary/30 shadow-none bg-primary/5">
           <CardContent className="py-4 space-y-3">
             <p className="text-sm font-semibold flex items-center gap-2">
-              <MessageCircle className="h-4 w-4 text-emerald-600" />
+              <LifeBuoy className="h-4 w-4 text-primary" />
               Como subscrever
             </p>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Contacta-nos no WhatsApp <strong className="text-foreground">{WHATSAPP_DISPLAY}</strong> e diz que
-              pretendes subscrever o <strong className="text-foreground">opstop.org</strong>. Indica o email da tua conta.
-              Para publicidade ou parcerias, usa o mesmo número.
+              Abre um ticket em Suporte e diz que pretendes subscrever o <strong className="text-foreground">opstop.org</strong>.
+              Indica o email da conta. Para publicidade ou parcerias, escolhe a categoria Publicidade.
+              Quando respondermos, recebes <strong className="text-foreground">um email</strong> (só na primeira resposta).
             </p>
             <div className="flex flex-col sm:flex-row gap-2">
-              <Button className="flex-1 h-11 bg-emerald-600 hover:bg-emerald-600/90 text-white" onClick={() => openPremiumWhatsApp('Premium')}>
-                WhatsApp · Subscrever
+              <Button className="flex-1 h-11" onClick={() => openSupportTicket('Premium')}>
+                Ticket · Subscrever
               </Button>
-              <Button variant="outline" className="flex-1 h-11" onClick={() => window.open(adsWhatsAppUrl(), '_blank', 'noopener,noreferrer')}>
-                Publicidade / parcerias
+              <Button variant="outline" className="flex-1 h-11" asChild>
+                <Link to="/support?category=ads&new=1">Publicidade / parcerias</Link>
               </Button>
             </div>
           </CardContent>
@@ -211,11 +198,11 @@ export default function Subscription() {
                     className="w-full h-11"
                     variant={active ? 'outline' : plan.highlight ? 'default' : 'secondary'}
                     disabled={active}
-                    onClick={() => openPremiumWhatsApp(plan.name)}
+                    onClick={() => openSupportTicket(plan.name)}
                   >
                     {active ? 'Plano atual' : (
                       <span className="inline-flex items-center gap-2">
-                        <MessageCircle className="h-4 w-4" /> Contactar WhatsApp · {plan.name}
+                        <LifeBuoy className="h-4 w-4" /> Pedir {plan.name} via suporte
                       </span>
                     )}
                   </Button>
@@ -238,7 +225,7 @@ export default function Subscription() {
           <Card className="border-primary/40 shadow-none bg-primary/5">
             <CardContent className="py-4 space-y-3 text-center">
               <p className="text-sm text-muted-foreground">
-                Cria conta grátis primeiro — depois contacta-nos no WhatsApp para ativar Plus/Premium.
+                Cria conta grátis primeiro — depois abre um ticket para ativar Plus/Premium.
               </p>
               <Button className="w-full h-11" onClick={() => setShowLogin(true)}>
                 Registar / Entrar
@@ -248,7 +235,7 @@ export default function Subscription() {
         )}
 
         <p className="text-[11px] text-muted-foreground leading-relaxed pb-4">
-          Pagamentos e ativação são tratados manualmente via WhatsApp. Ao pedir um plano pago, aceitas os Termos relativos a subscrições.
+          Pagamentos e ativação são tratados manualmente via tickets. Ao pedir um plano pago, aceitas os Termos relativos a subscrições.
         </p>
         <SiteFooter />
       </div>

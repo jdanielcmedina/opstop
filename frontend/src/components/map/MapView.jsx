@@ -9,7 +9,6 @@ import {
   Radio, 
   Construction, 
   MoreHorizontal,
-  Navigation,
   ThumbsUp,
   ThumbsDown,
   MessageCircle,
@@ -18,6 +17,7 @@ import {
 import { formatDistanceToNow } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import L from 'leaflet';
+import { getMapTileConfig } from '@/utils/mapTiles';
 
 // Fix Leaflet icon issue
 delete L.Icon.Default.prototype._getIconUrl;
@@ -98,10 +98,11 @@ function LocationMarker({ userLocation }) {
   return <Marker position={userLocation} icon={userIcon} />;
 }
 
-export default function MapView({ posts, selectedPost, onSelectPost, userLocation, reactions }) {
+export default function MapView({ posts, selectedPost, onSelectPost, userLocation, reactions, locateToken = 0 }) {
   const { isDark } = useTheme();
   const [mapCenter, setMapCenter] = useState([39.5, -8.0]);
   const [mapZoom, setMapZoom] = useState(7);
+  const tile = getMapTileConfig(isDark);
 
   useEffect(() => {
     if (selectedPost) {
@@ -113,12 +114,12 @@ export default function MapView({ posts, selectedPost, onSelectPost, userLocatio
     }
   }, [selectedPost, userLocation]);
 
-  const goToUserLocation = () => {
-    if (userLocation) {
+  useEffect(() => {
+    if (locateToken && userLocation) {
       setMapCenter(userLocation);
       setMapZoom(15);
     }
-  };
+  }, [locateToken, userLocation]);
 
   const postsWithLocation = posts.filter(p => p.latitude && p.longitude);
 
@@ -132,12 +133,9 @@ export default function MapView({ posts, selectedPost, onSelectPost, userLocatio
         style={{ height: '100%', zIndex: 0 }}
       >
         <TileLayer
-          attribution='&copy; OpenStreetMap &copy; CARTO'
-          url={
-            isDark
-              ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-              : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-          }
+          attribution={tile.attribution}
+          url={tile.url}
+          maxZoom={tile.maxZoom}
         />
         
         <ChangeMapView center={mapCenter} zoom={mapZoom} />
@@ -198,18 +196,6 @@ export default function MapView({ posts, selectedPost, onSelectPost, userLocatio
           );
         })}
       </MapContainer>
-
-      {userLocation && (
-        <button
-          type="button"
-          onClick={goToUserLocation}
-          aria-label="Centrar na minha localização"
-          title="Centrar na minha localização"
-          className="absolute bottom-24 right-4 sm:bottom-28 sm:right-6 z-[1000] inline-flex h-12 w-12 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-lg hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Navigation className="h-5 w-5" />
-        </button>
-      )}
 
       <div className="absolute top-4 right-4 z-[1000] bg-card/90 backdrop-blur-sm rounded-xl p-3 border border-border">
         <p className="text-xs text-muted-foreground mb-2 font-medium">Legenda</p>
