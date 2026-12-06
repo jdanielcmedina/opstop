@@ -312,6 +312,7 @@ function sendMagicLinkEmail($email, $magicLink) {
 </h1>
 <p style="margin:0 0 16px;font-family:'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65;color:#3F3F46;">
   Recebeste este email porque pediste acesso à OPSTOP. Usa o botão abaixo — é válido durante <strong style="color:#18181B;">15 minutos</strong>.
+  Se tiveres a app instalada, o link deve abrir a sessão nela.
 </p>
 HTML;
     $body .= opstop_email_cta($safeLink, 'Entrar na OPSTOP');

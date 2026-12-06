@@ -12,8 +12,9 @@ const STORAGE_KEYS = {
 const CACHE_DURATION = {
   POSTS: 5 * 60 * 1000, // 5 minutes
   REACTIONS: 2 * 60 * 1000, // 2 minutes
-  USER: 10 * 60 * 1000, // 10 minutes
-  USER_PROFILE: 10 * 60 * 1000, // 10 minutes
+  // Keep-alive sessions: don't drop cached profile while JWT is still stored
+  USER: 180 * 24 * 60 * 60 * 1000, // ~180 days
+  USER_PROFILE: 180 * 24 * 60 * 60 * 1000,
 };
 
 export const storage = {

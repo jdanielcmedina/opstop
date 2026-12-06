@@ -51,6 +51,10 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait-primary',
         start_url: '/',
+        scope: '/',
+        // Prefer opening same-origin links (magic-link) in the installed PWA when supported
+        handle_links: 'preferred',
+        launch_handler: { client_mode: ['navigate-existing', 'auto'] },
         icons: [
           { src: '/icon-72x72.png', sizes: '72x72', type: 'image/png', purpose: 'any' },
           { src: '/icon-96x96.png', sizes: '96x96', type: 'image/png', purpose: 'any' },

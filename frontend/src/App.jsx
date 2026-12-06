@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import Layout from '@/components/Layout';
 import Home from '@/pages/Home';
@@ -14,17 +14,28 @@ import Support from '@/pages/Support';
 import Admin from '@/pages/Admin';
 import { PREMIUM_ENABLED } from '@/config/features';
 
+/** If PWA opens `/` with ?handoff= or ?token=, route into AuthCallback. */
+function HomeOrHandoff() {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  if (params.get('handoff') || params.get('token')) {
+    return <Navigate to={`/auth/magic-link${location.search}`} replace />;
+  }
+  return <Home />;
+}
+
 function App() {
   return (
     <ThemeProvider>
       <Layout>
         <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <Routes>
-            <Route path="/" element={<Home />} />
+            <Route path="/" element={<HomeOrHandoff />} />
             <Route path="/map" element={<MapPage />} />
             <Route path="/login" element={<Login />} />
             <Route path="/auth/callback" element={<AuthCallback />} />
             <Route path="/auth/magic-link" element={<AuthCallback />} />
+            <Route path="/auth/complete" element={<AuthCallback />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/messages" element={<Messages />} />

@@ -33,6 +33,7 @@ if ($path === '/auth/check' && $method === 'GET') {
     }
     
     $freshToken = generateToken($user['id'], $user['email'], $user['role'] ?? 'user');
+    opstop_set_session_cookie($freshToken);
     jsonResponse([
         'success' => true,
         'authenticated' => true,
@@ -97,18 +98,157 @@ function opstop_profile_from_body(array $body): array {
 }
 }
 
+if (!function_exists('opstop_ensure_magic_tables')) {
+function opstop_ensure_magic_tables($database): void {
+    static $ready = false;
+    if ($ready) {
+        return;
+    }
+    try {
+        $pdo = $database->pdo;
+        $pdo->exec("CREATE TABLE IF NOT EXISTS magic_link_tokens (
+            id VARCHAR(36) PRIMARY KEY,
+            email VARCHAR(255) NOT NULL,
+            token VARCHAR(64) NOT NULL,
+            username VARCHAR(128) NOT NULL DEFAULT '',
+            create_account TINYINT(1) NOT NULL DEFAULT 0,
+            profile_json MEDIUMTEXT NULL,
+            expires_at BIGINT NOT NULL,
+            used_at BIGINT NULL,
+            created_at DATETIME NOT NULL,
+            UNIQUE KEY uq_magic_token (token),
+            KEY idx_magic_email (email),
+            KEY idx_magic_expires (expires_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $pdo->exec("CREATE TABLE IF NOT EXISTS auth_handoff_codes (
+            id VARCHAR(36) PRIMARY KEY,
+            code VARCHAR(64) NOT NULL,
+            user_id VARCHAR(128) NOT NULL,
+            session_token TEXT NOT NULL,
+            expires_at BIGINT NOT NULL,
+            used_at BIGINT NULL,
+            created_at DATETIME NOT NULL,
+            UNIQUE KEY uq_handoff_code (code),
+            KEY idx_handoff_expires (expires_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $ready = true;
+    } catch (Throwable $e) {
+        error_log('[MAGIC_TABLES] ' . $e->getMessage());
+    }
+}
+}
+
 if (!function_exists('opstop_create_magic_token')) {
-function opstop_create_magic_token(string $email, string $username = '', bool $create = false, array $profile = []): string {
-    $payload = [
-        'typ' => 'magic',
+function opstop_create_magic_token($database, string $email, string $username = '', bool $create = false, array $profile = []): string {
+    opstop_ensure_magic_tables($database);
+    $token = bin2hex(random_bytes(24)); // short opaque — safe for email clients / Gmail
+    $now = time();
+    $database->insert('magic_link_tokens', [
+        'id' => generateUuid(),
         'email' => strtolower(trim($email)),
+        'token' => $token,
         'username' => trim($username),
-        'create' => $create ? 1 : 0,
+        'create_account' => $create ? 1 : 0,
+        'profile_json' => $profile ? json_encode($profile, JSON_UNESCAPED_UNICODE) : null,
+        'expires_at' => $now + 900,
+        'used_at' => null,
+        'created_at' => (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'),
+    ]);
+    return $token;
+}
+}
+
+if (!function_exists('opstop_resolve_magic_token')) {
+function opstop_resolve_magic_token($database, string $token): ?array {
+    $token = trim($token);
+    if ($token === '') {
+        return null;
+    }
+
+    // Legacy JWT magic links (emails already sent)
+    if (substr_count($token, '.') === 2) {
+        $decoded = verifyToken($token);
+        if (!$decoded || ($decoded['typ'] ?? '') !== 'magic') {
+            return null;
+        }
+        $profile = [];
+        if (!empty($decoded['profile']) && is_array($decoded['profile'])) {
+            $profile = $decoded['profile'];
+        } elseif (!empty($decoded['profile']) && is_object($decoded['profile'])) {
+            $profile = (array) $decoded['profile'];
+        }
+        return [
+            'email' => strtolower(trim((string) ($decoded['email'] ?? ''))),
+            'username' => trim((string) ($decoded['username'] ?? '')),
+            'create' => !empty($decoded['create']),
+            'profile' => $profile,
+            'legacy' => true,
+            'row' => null,
+        ];
+    }
+
+    opstop_ensure_magic_tables($database);
+    $row = $database->get('magic_link_tokens', '*', ['token' => $token]);
+    if (!$row) {
+        return null;
+    }
+    $now = time();
+    if ((int) ($row['expires_at'] ?? 0) < $now) {
+        return null;
+    }
+    // Allow a short reuse window so Gmail prefetch / double-open does not kill the real click
+    $usedAt = isset($row['used_at']) && $row['used_at'] !== null ? (int) $row['used_at'] : 0;
+    if ($usedAt > 0 && ($now - $usedAt) > 300) {
+        return null;
+    }
+    $profile = [];
+    if (!empty($row['profile_json'])) {
+        $decodedProfile = json_decode((string) $row['profile_json'], true);
+        if (is_array($decodedProfile)) {
+            $profile = $decodedProfile;
+        }
+    }
+    return [
+        'email' => strtolower(trim((string) ($row['email'] ?? ''))),
+        'username' => trim((string) ($row['username'] ?? '')),
+        'create' => !empty($row['create_account']),
         'profile' => $profile,
-        'iat' => time(),
-        'exp' => time() + 900,
+        'legacy' => false,
+        'row' => $row,
     ];
-    return \Firebase\JWT\JWT::encode($payload, JWT_SECRET, JWT_ALGORITHM);
+}
+}
+
+if (!function_exists('opstop_mark_magic_used')) {
+function opstop_mark_magic_used($database, ?array $row): void {
+    if (!$row || empty($row['id'])) {
+        return;
+    }
+    if (!empty($row['used_at'])) {
+        return;
+    }
+    try {
+        $database->update('magic_link_tokens', ['used_at' => time()], ['id' => $row['id']]);
+    } catch (Throwable $e) {
+        error_log('[MAGIC_USED] ' . $e->getMessage());
+    }
+}
+}
+
+if (!function_exists('opstop_create_handoff_code')) {
+function opstop_create_handoff_code($database, string $userId, string $sessionToken): string {
+    opstop_ensure_magic_tables($database);
+    $code = bin2hex(random_bytes(16));
+    $database->insert('auth_handoff_codes', [
+        'id' => generateUuid(),
+        'code' => $code,
+        'user_id' => $userId,
+        'session_token' => $sessionToken,
+        'expires_at' => time() + 600,
+        'used_at' => null,
+        'created_at' => (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'),
+    ]);
+    return $code;
 }
 }
 
@@ -209,7 +349,8 @@ if ($path === '/auth/magic-link/request' && $method === 'POST') {
     }
 
     $profile = $create ? opstop_profile_from_body($body) : [];
-    $token = opstop_create_magic_token($email, $username, $create, $profile);
+    $token = opstop_create_magic_token($database, $email, $username, $create, $profile);
+    // Same-origin SPA path so installed PWAs (Android) can capture the link into standalone.
     $magicLinkUrl = rtrim(FRONTEND_URL, '/') . '/auth/magic-link?token=' . urlencode($token) . '&email=' . urlencode($email);
 
     $emailSent = sendMagicLinkEmail($email, $magicLinkUrl);
@@ -231,35 +372,43 @@ if ($path === '/auth/magic-link/request' && $method === 'POST') {
     ]);
 }
 
-// Verify magic link → session JWT
+// Click redirect (email clients / bots): never consumes the token — SPA POST does.
+if ($path === '/auth/magic-link/click' && $method === 'GET') {
+    $routeHandled = true;
+    $token = trim((string) ($_GET['token'] ?? ''));
+    $email = strtolower(trim((string) ($_GET['email'] ?? '')));
+    $dest = rtrim(FRONTEND_URL, '/') . '/auth/magic-link?token=' . urlencode($token);
+    if ($email !== '') {
+        $dest .= '&email=' . urlencode($email);
+    }
+    header('Location: ' . $dest, true, 302);
+    exit;
+}
+
+// Verify magic link → long-lived session JWT (+ cookie + handoff for PWA)
 if ($path === '/auth/magic-link/verify' && ($method === 'POST' || $method === 'GET')) {
     $routeHandled = true;
 
-    $token = (string) ($body['token'] ?? '');
-    $emailHint = strtolower(trim((string) ($body['email'] ?? '')));
+    $token = (string) ($body['token'] ?? ($_GET['token'] ?? ''));
+    $emailHint = strtolower(trim((string) ($body['email'] ?? ($_GET['email'] ?? ''))));
 
     if ($token === '') {
         jsonResponse(['success' => false, 'error' => ['message' => 'Link inválido.', 'code' => 'INVALID_TOKEN']], 400);
     }
 
-    $decoded = verifyToken($token);
-    if (!$decoded || ($decoded['typ'] ?? '') !== 'magic') {
-        jsonResponse(['success' => false, 'error' => ['message' => 'Link inválido ou expirado.', 'code' => 'INVALID_TOKEN']], 401);
+    $resolved = opstop_resolve_magic_token($database, $token);
+    if (!$resolved || ($resolved['email'] ?? '') === '') {
+        jsonResponse(['success' => false, 'error' => ['message' => 'Link inválido ou expirado. Pede um novo link.', 'code' => 'INVALID_TOKEN']], 401);
     }
 
-    $email = strtolower(trim((string) ($decoded['email'] ?? '')));
-    if ($email === '' || ($emailHint !== '' && $emailHint !== $email)) {
+    $email = $resolved['email'];
+    if ($emailHint !== '' && $emailHint !== $email) {
         jsonResponse(['success' => false, 'error' => ['message' => 'Link inválido.', 'code' => 'INVALID_TOKEN']], 401);
     }
 
-    $username = trim((string) ($decoded['username'] ?? ''));
-    $create = !empty($decoded['create']);
-    $profile = [];
-    if (!empty($decoded['profile']) && is_array($decoded['profile'])) {
-        $profile = $decoded['profile'];
-    } elseif (!empty($decoded['profile']) && is_object($decoded['profile'])) {
-        $profile = (array) $decoded['profile'];
-    }
+    $username = $resolved['username'];
+    $create = !empty($resolved['create']);
+    $profile = $resolved['profile'] ?? [];
     $user = opstop_ensure_user_for_magic($database, $email, $username, $create, $profile);
     if (!$user) {
         $msg = $create
@@ -268,10 +417,14 @@ if ($path === '/auth/magic-link/verify' && ($method === 'POST' || $method === 'G
         jsonResponse(['success' => false, 'error' => ['message' => $msg, 'code' => 'USER_ERROR']], $create ? 500 : 404);
     }
 
+    opstop_mark_magic_used($database, $resolved['row'] ?? null);
     opstop_record_login($database, $user);
     $user = $database->get('users', '*', ['id' => $user['id']]) ?: $user;
 
     $jwtToken = generateToken($user['id'], $user['email'], $user['role'] ?? 'user');
+    opstop_set_session_cookie($jwtToken);
+    $handoff = opstop_create_handoff_code($database, $user['id'], $jwtToken);
+
     unset($user['password']);
     $user = opstop_auth_with_avatar($user);
     if (isset($user['favoriteDistricts'])) {
@@ -281,6 +434,60 @@ if ($path === '/auth/magic-link/verify' && ($method === 'POST' || $method === 'G
     jsonResponse([
         'success' => true,
         'token' => $jwtToken,
+        'handoff' => $handoff,
+        'user' => $user,
+        'expiresIn' => JWT_EXPIRATION,
+    ]);
+}
+
+// Exchange one-time handoff code → session (PWA / second context)
+if ($path === '/auth/handoff' && $method === 'POST') {
+    $routeHandled = true;
+    opstop_ensure_magic_tables($database);
+    $code = trim((string) ($body['code'] ?? ''));
+    if ($code === '') {
+        jsonResponse(['success' => false, 'error' => ['message' => 'Código em falta.', 'code' => 'INVALID_HANDOFF']], 400);
+    }
+    $row = $database->get('auth_handoff_codes', '*', ['code' => $code]);
+    $now = time();
+    if (!$row || (int) ($row['expires_at'] ?? 0) < $now) {
+        jsonResponse(['success' => false, 'error' => ['message' => 'Código expirado. Pede um novo magic link.', 'code' => 'INVALID_HANDOFF']], 401);
+    }
+    $usedAt = isset($row['used_at']) && $row['used_at'] !== null ? (int) $row['used_at'] : 0;
+    // Grace window: same code can be exchanged a few times within 2 minutes (browser + PWA)
+    if ($usedAt > 0 && ($now - $usedAt) > 120) {
+        jsonResponse(['success' => false, 'error' => ['message' => 'Código já utilizado. Pede um novo magic link.', 'code' => 'INVALID_HANDOFF']], 401);
+    }
+    if ($usedAt === 0) {
+        try {
+            $database->update('auth_handoff_codes', ['used_at' => $now], ['id' => $row['id']]);
+        } catch (Throwable $e) {
+            // ignore
+        }
+    }
+
+    $jwtToken = (string) ($row['session_token'] ?? '');
+    $payload = verifyToken($jwtToken);
+    if (!$payload || empty($payload['userId'])) {
+        jsonResponse(['success' => false, 'error' => ['message' => 'Sessão inválida.', 'code' => 'INVALID_HANDOFF']], 401);
+    }
+    $user = $database->get('users', '*', ['id' => $payload['userId']]);
+    if (!$user || !empty($user['is_banned'])) {
+        jsonResponse(['success' => false, 'error' => ['message' => 'Sessão inválida.', 'code' => 'INVALID_HANDOFF']], 401);
+    }
+
+    // Refresh keep-alive token on handoff
+    $fresh = generateToken($user['id'], $user['email'], $user['role'] ?? 'user');
+    opstop_set_session_cookie($fresh);
+    unset($user['password']);
+    $user = opstop_auth_with_avatar($user);
+    if (isset($user['favoriteDistricts'])) {
+        $user['favoriteDistricts'] = json_decode($user['favoriteDistricts'], true) ?? [];
+    }
+
+    jsonResponse([
+        'success' => true,
+        'token' => $fresh,
         'user' => $user,
         'expiresIn' => JWT_EXPIRATION,
     ]);
@@ -289,10 +496,7 @@ if ($path === '/auth/magic-link/verify' && ($method === 'POST' || $method === 'G
 // Logout (optional - for token invalidation on frontend)
 if ($path === '/auth/logout' && $method === 'POST') {
     $routeHandled = true;
-    
-    // Token invalidation would typically be handled by the frontend
-    // Just removing the token from localStorage
-    
+    opstop_clear_session_cookie();
     jsonResponse([
         'success' => true,
         'message' => 'Logged out successfully'

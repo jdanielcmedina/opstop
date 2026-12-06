@@ -184,23 +184,104 @@ function opstop_touch_last_seen($database, string $userId): void {
 }
 }
 
+if (!function_exists('opstop_request_bearer_token')) {
+function opstop_request_bearer_token(): string {
+    $headers = function_exists('getallheaders') ? getallheaders() : [];
+    $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? '';
+    if ($authHeader === '' && isset($_SERVER['HTTP_AUTHORIZATION'])) {
+        $authHeader = (string) $_SERVER['HTTP_AUTHORIZATION'];
+    }
+    if ($authHeader !== '' && preg_match('/Bearer\s+(.*)$/i', $authHeader, $matches)) {
+        return trim((string) $matches[1]);
+    }
+    return '';
+}
+}
+
+if (!function_exists('opstop_session_cookie_name')) {
+function opstop_session_cookie_name(): string {
+    return 'opstop_session';
+}
+}
+
+if (!function_exists('opstop_is_https_request')) {
+function opstop_is_https_request(): bool {
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        return true;
+    }
+    $proto = strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+    if ($proto === 'https') {
+        return true;
+    }
+    $cfVisitor = (string) ($_SERVER['HTTP_CF_VISITOR'] ?? '');
+    if ($cfVisitor !== '' && stripos($cfVisitor, 'https') !== false) {
+        return true;
+    }
+    // Production host is always HTTPS at the edge
+    $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+    return $host === 'opstop.org' || $host === 'www.opstop.org';
+}
+}
+
+if (!function_exists('opstop_set_session_cookie')) {
+function opstop_set_session_cookie(string $jwt): void {
+    $secure = opstop_is_https_request();
+    // Always mark Secure on public host — edge is HTTPS even if origin is plain HTTP
+    $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+    if ($host === 'opstop.org' || $host === 'www.opstop.org') {
+        $secure = true;
+    }
+    $params = [
+        'expires' => time() + (defined('JWT_EXPIRATION') ? (int) JWT_EXPIRATION : 15552000),
+        'path' => '/',
+        'secure' => $secure,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ];
+    setcookie(opstop_session_cookie_name(), $jwt, $params);
+    $_COOKIE[opstop_session_cookie_name()] = $jwt;
+}
+}
+
+if (!function_exists('opstop_clear_session_cookie')) {
+function opstop_clear_session_cookie(): void {
+    $secure = opstop_is_https_request();
+    $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+    if ($host === 'opstop.org' || $host === 'www.opstop.org') {
+        $secure = true;
+    }
+    $params = [
+        'expires' => time() - 3600,
+        'path' => '/',
+        'secure' => $secure,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ];
+    setcookie(opstop_session_cookie_name(), '', $params);
+    unset($_COOKIE[opstop_session_cookie_name()]);
+}
+}
+
 // Helper function to get current user from request
 if (!function_exists('getCurrentUser')) {
 function getCurrentUser($database) {
-    $headers = getallheaders();
-    $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? '';
-    
-    if (empty($authHeader) || !preg_match('/Bearer\s+(.*)$/i', $authHeader, $matches)) {
+    $token = opstop_request_bearer_token();
+    if ($token === '') {
+        $token = trim((string) ($_COOKIE[opstop_session_cookie_name()] ?? ''));
+    }
+    if ($token === '') {
         return null;
     }
-    
-    $token = $matches[1];
+
     $payload = verifyToken($token);
-    
-    if (!$payload) {
+    if (!$payload || empty($payload['userId'])) {
         return null;
     }
-    
+    // Reject magic-link JWTs used as session tokens
+    if (($payload['typ'] ?? '') === 'magic') {
+        return null;
+    }
+
     $user = $database->get('users', '*', ['id' => $payload['userId']]);
     if ($user && empty($user['is_banned'])) {
         opstop_touch_last_seen($database, $user['id']);
@@ -306,13 +387,33 @@ function deleteFile($filepath) {
 // CORS headers
 if (!function_exists('setCorsHeaders')) {
 function setCorsHeaders() {
-    $origin = $_ENV['CORS_ORIGIN'] ?? '*';
-    header("Access-Control-Allow-Origin: $origin");
-    header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
-    header("Access-Control-Allow-Headers: Content-Type, Authorization");
-    header("Access-Control-Max-Age: 3600");
-    
-    if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    $requestOrigin = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
+    $allowed = [
+        'https://opstop.org',
+        'https://www.opstop.org',
+        'http://localhost:5173',
+        'http://localhost:3000',
+        'http://127.0.0.1:5173',
+    ];
+    $envOrigin = trim((string) ($_ENV['CORS_ORIGIN'] ?? ''));
+    if ($envOrigin !== '' && $envOrigin !== '*') {
+        $allowed[] = rtrim($envOrigin, '/');
+    }
+
+    if ($requestOrigin !== '' && in_array($requestOrigin, $allowed, true)) {
+        header("Access-Control-Allow-Origin: $requestOrigin");
+        header('Access-Control-Allow-Credentials: true');
+        header('Vary: Origin');
+    } elseif ($requestOrigin === '' || $envOrigin === '*') {
+        // Same-origin browser navigations / non-CORS clients
+        header('Access-Control-Allow-Origin: ' . ($envOrigin !== '' ? $envOrigin : '*'));
+    }
+
+    header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type, Authorization');
+    header('Access-Control-Max-Age: 3600');
+
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
         http_response_code(200);
         exit;
     }
