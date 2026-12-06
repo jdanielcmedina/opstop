@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const POLL_MS = 45_000;
+const POLL_MS = 60_000;
 const STORAGE_KEY = 'opstop_app_version';
+const APPLIED_KEY = 'opstop_app_version_applied';
 
 function currentBuildVersion() {
   return String(import.meta.env.VITE_APP_VERSION || import.meta.env.VITE_BUILD_ID || 'dev');
@@ -45,22 +46,25 @@ export function useForceUpdate() {
   const [update, setUpdate] = useState(null); // { version, force, message }
   const [applying, setApplying] = useState(false);
   const checking = useRef(false);
+  const appliedOnce = useRef(false);
   const localVersion = currentBuildVersion();
 
   const applyUpdate = useCallback(async () => {
-    if (applying) return;
+    if (applying || appliedOnce.current) return;
+    appliedOnce.current = true;
     setApplying(true);
     try {
-      if (update?.version) {
-        localStorage.setItem(STORAGE_KEY, update.version);
-      }
+      const target = update?.version || String(Date.now());
+      localStorage.setItem(STORAGE_KEY, target);
+      sessionStorage.setItem(APPLIED_KEY, target);
       await hardResetCaches();
-      // Bust query so installed PWAs don't reuse a stale document shell
       const next = new URL(window.location.href);
-      next.searchParams.set('_v', update?.version || String(Date.now()));
+      next.searchParams.set('_v', target);
       window.location.replace(next.toString());
     } catch (err) {
       console.error('Force update failed', err);
+      appliedOnce.current = false;
+      setApplying(false);
       window.location.reload();
     }
   }, [applying, update]);
@@ -74,29 +78,30 @@ export function useForceUpdate() {
       if (!remoteVersion) return;
 
       const stored = localStorage.getItem(STORAGE_KEY);
-      const mismatch =
-        remoteVersion !== localVersion ||
-        (stored && stored !== remoteVersion);
+      const justApplied = sessionStorage.getItem(APPLIED_KEY);
 
-      if (mismatch) {
-        setUpdate({
-          version: remoteVersion,
-          force: remote.force !== false, // default force=true
-          message: remote.message || 'Nova versão disponível. Atualiza para continuar.',
-          minVersion: remote.minVersion || null,
-        });
-        // Auto-apply when force flag is set
-        if (remote.force !== false) {
-          // small delay so banner can paint
-          setTimeout(() => {
-            // re-read via state in applyUpdate — call hard path directly if needed
-          }, 0);
-        }
-      } else {
+      // Already running this build, or we just applied this remote version — stop looping.
+      if (
+        remoteVersion === localVersion ||
+        stored === remoteVersion ||
+        justApplied === remoteVersion
+      ) {
         localStorage.setItem(STORAGE_KEY, remoteVersion);
+        if (justApplied === remoteVersion) {
+          sessionStorage.removeItem(APPLIED_KEY);
+        }
         setUpdate(null);
+        return;
       }
-    } catch (err) {
+
+      const force = remote.force === true; // only force when explicitly true
+      setUpdate({
+        version: remoteVersion,
+        force,
+        message: remote.message || 'Nova versão disponível. Atualiza para continuar.',
+        minVersion: remote.minVersion || null,
+      });
+    } catch (_) {
       // Offline / first boot — ignore
     } finally {
       checking.current = false;
@@ -113,12 +118,9 @@ export function useForceUpdate() {
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisible);
 
-    // Listen for SW controllerchange (vite-plugin-pwa autoUpdate)
     let swHandler = null;
     if ('serviceWorker' in navigator) {
-      swHandler = () => {
-        check();
-      };
+      swHandler = () => check();
       navigator.serviceWorker.addEventListener('controllerchange', swHandler);
     }
 
@@ -132,12 +134,12 @@ export function useForceUpdate() {
     };
   }, [check]);
 
-  // Auto-apply forced updates shortly after detection
+  // Auto-apply forced updates once — never loop
   useEffect(() => {
-    if (update?.force && !applying) {
+    if (update?.force && !applying && !appliedOnce.current) {
       const t = setTimeout(() => {
         applyUpdate();
-      }, 2500);
+      }, 1800);
       return () => clearTimeout(t);
     }
   }, [update, applying, applyUpdate]);

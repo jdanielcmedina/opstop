@@ -10,8 +10,9 @@ function opstopVersionPlugin(version) {
     buildStart() {
       const payload = {
         version,
-        force: true,
-        message: 'Nova versão da OPSTOP disponível. A atualizar a app…',
+        // Default soft update — set VITE_FORCE_UPDATE=1 only when a hard refresh is required
+        force: process.env.VITE_FORCE_UPDATE === '1',
+        message: 'Nova versão da OPSTOP disponível.',
         builtAt: new Date().toISOString(),
       }
       const outDir = path.resolve(__dirname, 'public')
