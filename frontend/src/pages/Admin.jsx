@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Loader2, Shield, Trash2, Users, Flag, FileText, Ban, CheckCircle2, XCircle,
-  History, AlertTriangle, Pencil, Save, X, Megaphone, LayoutDashboard, Crown, MessageSquare, LifeBuoy,
+  History, AlertTriangle, Pencil, Save, X, Megaphone, LayoutDashboard, Crown, MessageSquare, LifeBuoy, BarChart3,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,6 +16,7 @@ import { AGE_BRACKETS, DISTRICTS, GENDERS, VEHICLE_TYPES } from '@/utils/profile
 import AdsAdminPanel from '@/components/ads/AdsAdminPanel';
 import AdminOpsDashboard from '@/components/admin/AdminOpsDashboard';
 import AdminTicketsPanel from '@/components/admin/AdminTicketsPanel';
+import AdminUsersAnalytics from '@/components/admin/AdminUsersAnalytics';
 
 function isStaff(user) {
   const role = (user?.role || '').toLowerCase();
@@ -72,6 +73,7 @@ export default function Admin() {
     if (filter === 'banned') params.set('banned', '1');
     if (filter === 'admin' || filter === 'moderator' || filter === 'user') params.set('role', filter);
     if (filter === 'plus' || filter === 'premium' || filter === 'free') params.set('plan', filter);
+    if (filter === 'last_seen') params.set('sort', 'last_seen');
     return `/users?${params.toString()}`;
   };
 
@@ -273,6 +275,7 @@ export default function Admin() {
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="flex w-full flex-wrap h-auto gap-1 justify-start">
             <TabsTrigger value="ops" className="text-[11px] px-2"><LayoutDashboard className="h-3.5 w-3.5 mr-1" />Ops</TabsTrigger>
+            {isAdmin && <TabsTrigger value="analytics" className="text-[11px] px-2"><BarChart3 className="h-3.5 w-3.5 mr-1" />Analytics</TabsTrigger>}
             <TabsTrigger value="tickets" className="text-[11px] px-2"><LifeBuoy className="h-3.5 w-3.5 mr-1" />Tickets</TabsTrigger>
             {isAdmin && <TabsTrigger value="users" className="text-[11px] px-2"><Users className="h-3.5 w-3.5 mr-1" />Users</TabsTrigger>}
             {isAdmin && <TabsTrigger value="plans" className="text-[11px] px-2"><Crown className="h-3.5 w-3.5 mr-1" />Planos</TabsTrigger>}
@@ -291,6 +294,12 @@ export default function Admin() {
               <AdminOpsDashboard overview={overview} isAdmin={isAdmin} onGoTab={setTab} />
             )}
           </TabsContent>
+
+          {isAdmin && (
+            <TabsContent value="analytics" className="mt-4">
+              <AdminUsersAnalytics onOpenUser={openUser} />
+            </TabsContent>
+          )}
 
           <TabsContent value="tickets" className="mt-4">
             <AdminTicketsPanel />
@@ -349,6 +358,7 @@ export default function Admin() {
               <div className="flex flex-wrap gap-1.5">
                 {[
                   ['all', 'Todos'],
+                  ['last_seen', 'Último acesso'],
                   ['banned', 'Banidos'],
                   ['premium', 'Premium'],
                   ['plus', 'Plus'],

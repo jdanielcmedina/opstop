@@ -291,8 +291,17 @@ if ($path === '/users' && $method === 'GET') {
         $where['is_banned'] = 0;
     }
 
+    $sort = strtolower(trim((string) ($queryParams['sort'] ?? 'created')));
+    $order = ['created_at' => 'DESC'];
+    if ($sort === 'last_seen' || $sort === 'last_access' || $sort === 'seen') {
+        // Prefer last_seen_at, fall back to last_login_at via SQL when possible
+        $order = ['last_seen_at' => 'DESC', 'last_login_at' => 'DESC', 'created_at' => 'DESC'];
+    } elseif ($sort === 'login') {
+        $order = ['last_login_at' => 'DESC', 'created_at' => 'DESC'];
+    }
+
     $rows = $database->select('users', '*', array_merge($where, [
-        'ORDER' => ['created_at' => 'DESC'],
+        'ORDER' => $order,
         'LIMIT' => [$offset, $limit]
     ]));
 

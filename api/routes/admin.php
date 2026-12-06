@@ -110,6 +110,22 @@ if ($path === '/admin/overview' && $method === 'GET') {
         $attention[] = ['key' => 'ads', 'label' => 'Sem anúncios ativos', 'count' => 0, 'tab' => 'ads', 'severity' => 'low'];
     }
 
+    $newUsersToday = 0;
+    $newUsers30d = 0;
+    $active7d = 0;
+    $todayStart = date('Y-m-d 00:00:00');
+    $monthAgo = date('Y-m-d H:i:s', time() - 30 * 86400);
+    try { $newUsersToday = (int) $database->count('users', ['created_at[>=]' => $todayStart]); } catch (Throwable $e) {}
+    try { $newUsers30d = (int) $database->count('users', ['created_at[>=]' => $monthAgo]); } catch (Throwable $e) {}
+    try {
+        $active7d = (int) $database->count('users', [
+            'OR' => [
+                'last_seen_at[>=]' => $weekAgo,
+                'last_login_at[>=]' => $weekAgo,
+            ],
+        ]);
+    } catch (Throwable $e) {}
+
     jsonResponse([
         'success' => true,
         'overview' => [
@@ -124,7 +140,10 @@ if ($path === '/admin/overview' && $method === 'GET') {
             'premiumUsers' => $premiumUsers,
             'paidUsers' => $plusUsers + $premiumUsers,
             'pendingPayments' => $pendingPayments,
+            'newUsersToday' => $newUsersToday,
             'newUsers7d' => $newUsers7d,
+            'newUsers30d' => $newUsers30d,
+            'active7d' => $active7d,
             'posts24h' => $posts24h,
             'comments24h' => $comments24h,
             'activeAds' => $activeAds,
@@ -133,6 +152,239 @@ if ($path === '/admin/overview' && $method === 'GET') {
             'adClicks' => $adClicks,
             'attention' => $attention,
         ],
+    ]);
+}
+
+// User growth / access analytics for admin
+if ($path === '/admin/analytics' && $method === 'GET') {
+    $routeHandled = true;
+    $staff = getCurrentUser($database);
+    opstop_require_staff($staff);
+    if (($staff['role'] ?? '') !== 'admin') {
+        jsonResponse(['error' => 'Forbidden'], 403);
+    }
+
+    $days = min(max((int) ($queryParams['days'] ?? 30), 7), 90);
+    $recentLimit = min(max((int) ($queryParams['recent'] ?? 40), 10), 100);
+    $pdo = $database->pdo;
+
+    $todayStart = date('Y-m-d 00:00:00');
+    $weekAgo = date('Y-m-d H:i:s', time() - 7 * 86400);
+    $monthAgo = date('Y-m-d H:i:s', time() - 30 * 86400);
+    $rangeStart = date('Y-m-d 00:00:00', time() - ($days - 1) * 86400);
+
+    $totals = [
+        'users' => (int) $database->count('users'),
+        'newToday' => 0,
+        'new7d' => 0,
+        'new30d' => 0,
+        'activeToday' => 0,
+        'active7d' => 0,
+        'neverSeen' => 0,
+        'withDistrict' => 0,
+        'logins24h' => 0,
+    ];
+    try { $totals['newToday'] = (int) $database->count('users', ['created_at[>=]' => $todayStart]); } catch (Throwable $e) {}
+    try { $totals['new7d'] = (int) $database->count('users', ['created_at[>=]' => $weekAgo]); } catch (Throwable $e) {}
+    try { $totals['new30d'] = (int) $database->count('users', ['created_at[>=]' => $monthAgo]); } catch (Throwable $e) {}
+    try {
+        $totals['activeToday'] = (int) $database->count('users', [
+            'OR' => [
+                'last_seen_at[>=]' => $todayStart,
+                'last_login_at[>=]' => $todayStart,
+            ],
+        ]);
+    } catch (Throwable $e) {}
+    try {
+        $totals['active7d'] = (int) $database->count('users', [
+            'OR' => [
+                'last_seen_at[>=]' => $weekAgo,
+                'last_login_at[>=]' => $weekAgo,
+            ],
+        ]);
+    } catch (Throwable $e) {}
+    try {
+        $stmt = $pdo->query("SELECT COUNT(*) FROM users WHERE (last_seen_at IS NULL OR TRIM(last_seen_at) = '') AND (last_login_at IS NULL OR TRIM(last_login_at) = '')");
+        $totals['neverSeen'] = (int) $stmt->fetchColumn();
+    } catch (Throwable $e) {}
+    try {
+        $stmt = $pdo->query("SELECT COUNT(*) FROM users WHERE residence_district IS NOT NULL AND TRIM(residence_district) <> ''");
+        $totals['withDistrict'] = (int) $stmt->fetchColumn();
+    } catch (Throwable $e) {}
+    try { $totals['logins24h'] = (int) $database->count('login_logs', ['created_at[>=]' => date('Y-m-d H:i:s', time() - 86400)]); } catch (Throwable $e) {}
+
+    $signupsByDay = [];
+    $loginsByDay = [];
+    $activeByDay = [];
+    try {
+        $stmt = $pdo->prepare("SELECT DATE(created_at) AS d, COUNT(*) AS c FROM users WHERE created_at >= ? GROUP BY DATE(created_at) ORDER BY d ASC");
+        $stmt->execute([$rangeStart]);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $signupsByDay[$row['d']] = (int) $row['c'];
+        }
+    } catch (Throwable $e) {}
+    try {
+        $stmt = $pdo->prepare("SELECT DATE(created_at) AS d, COUNT(*) AS c FROM login_logs WHERE created_at >= ? GROUP BY DATE(created_at) ORDER BY d ASC");
+        $stmt->execute([$rangeStart]);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $loginsByDay[$row['d']] = (int) $row['c'];
+        }
+    } catch (Throwable $e) {}
+    try {
+        $stmt = $pdo->prepare(
+            "SELECT DATE(COALESCE(last_seen_at, last_login_at)) AS d, COUNT(*) AS c
+             FROM users
+             WHERE COALESCE(last_seen_at, last_login_at) >= ?
+             GROUP BY DATE(COALESCE(last_seen_at, last_login_at))
+             ORDER BY d ASC"
+        );
+        $stmt->execute([$rangeStart]);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            if (!empty($row['d'])) {
+                $activeByDay[$row['d']] = (int) $row['c'];
+            }
+        }
+    } catch (Throwable $e) {}
+
+    $series = [];
+    for ($i = $days - 1; $i >= 0; $i--) {
+        $d = date('Y-m-d', time() - $i * 86400);
+        $series[] = [
+            'date' => $d,
+            'label' => date('d/m', strtotime($d)),
+            'signups' => $signupsByDay[$d] ?? 0,
+            'logins' => $loginsByDay[$d] ?? 0,
+            'activeUsers' => $activeByDay[$d] ?? 0,
+        ];
+    }
+
+    $byDistrict = [];
+    try {
+        $stmt = $pdo->query(
+            "SELECT
+                COALESCE(NULLIF(TRIM(residence_district), ''), '(sem distrito)') AS district,
+                COUNT(*) AS total,
+                SUM(CASE WHEN created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) THEN 1 ELSE 0 END) AS new7d,
+                SUM(CASE WHEN COALESCE(last_seen_at, last_login_at) >= DATE_SUB(NOW(), INTERVAL 7 DAY) THEN 1 ELSE 0 END) AS active7d
+             FROM users
+             GROUP BY district
+             ORDER BY total DESC
+             LIMIT 30"
+        );
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $byDistrict[] = [
+                'district' => $row['district'],
+                'total' => (int) $row['total'],
+                'new7d' => (int) $row['new7d'],
+                'active7d' => (int) $row['active7d'],
+            ];
+        }
+    } catch (Throwable $e) {}
+
+    $byPlan = [];
+    try {
+        $stmt = $pdo->query(
+            "SELECT COALESCE(subscription_status, 'free') AS plan, COUNT(*) AS total
+             FROM users GROUP BY plan ORDER BY total DESC"
+        );
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $byPlan[] = ['plan' => $row['plan'], 'total' => (int) $row['total']];
+        }
+    } catch (Throwable $e) {}
+
+    $byVehicle = [];
+    try {
+        $stmt = $pdo->query(
+            "SELECT
+                COALESCE(NULLIF(TRIM(vehicle_type), ''), '(não indicado)') AS vehicle,
+                COUNT(*) AS total
+             FROM users GROUP BY vehicle ORDER BY total DESC LIMIT 15"
+        );
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $byVehicle[] = ['vehicle' => $row['vehicle'], 'total' => (int) $row['total']];
+        }
+    } catch (Throwable $e) {}
+
+    $recentUsers = [];
+    try {
+        $rows = $database->select('users', [
+            'id', 'username', 'name', 'email', 'avatar', 'photo_url', 'role',
+            'subscription_status', 'residence_district', 'city', 'concelho',
+            'created_at', 'last_seen_at', 'last_login_at', 'last_login_ip', 'is_banned',
+        ], [
+            'ORDER' => ['created_at' => 'DESC'],
+            'LIMIT' => $recentLimit,
+        ]) ?: [];
+        foreach ($rows as $row) {
+            $recentUsers[] = [
+                'id' => $row['id'],
+                'username' => $row['username'] ?? null,
+                'name' => $row['name'] ?? null,
+                'email' => $row['email'] ?? null,
+                'avatarUrl' => opstop_admin_avatar_url($row),
+                'role' => $row['role'] ?? 'user',
+                'plan' => $row['subscription_status'] ?? 'free',
+                'district' => $row['residence_district'] ?: null,
+                'city' => $row['city'] ?: null,
+                'concelho' => $row['concelho'] ?: null,
+                'createdAt' => $row['created_at'] ?? null,
+                'lastSeenAt' => $row['last_seen_at'] ?? null,
+                'lastLoginAt' => $row['last_login_at'] ?? null,
+                'lastLoginIp' => $row['last_login_ip'] ?? null,
+                'lastVisitLabel' => opstop_relative_visit($row['last_seen_at'] ?? $row['last_login_at'] ?? null),
+                'isBanned' => !empty($row['is_banned']),
+            ];
+        }
+    } catch (Throwable $e) {}
+
+    $lastAccess = [];
+    try {
+        $stmt = $pdo->prepare(
+            "SELECT id, username, name, email, avatar, photo_url, role, subscription_status,
+                    residence_district, city, concelho, created_at, last_seen_at, last_login_at, last_login_ip, is_banned,
+                    COALESCE(last_seen_at, last_login_at) AS last_access
+             FROM users
+             WHERE COALESCE(last_seen_at, last_login_at) IS NOT NULL
+               AND COALESCE(last_seen_at, last_login_at) <> ''
+             ORDER BY last_access DESC
+             LIMIT ?"
+        );
+        $stmt->bindValue(1, $recentLimit, PDO::PARAM_INT);
+        $stmt->execute();
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $lastAccess[] = [
+                'id' => $row['id'],
+                'username' => $row['username'] ?? null,
+                'name' => $row['name'] ?? null,
+                'email' => $row['email'] ?? null,
+                'avatarUrl' => opstop_admin_avatar_url($row),
+                'role' => $row['role'] ?? 'user',
+                'plan' => $row['subscription_status'] ?? 'free',
+                'district' => $row['residence_district'] ?: null,
+                'city' => $row['city'] ?: null,
+                'concelho' => $row['concelho'] ?: null,
+                'createdAt' => $row['created_at'] ?? null,
+                'lastSeenAt' => $row['last_seen_at'] ?? null,
+                'lastLoginAt' => $row['last_login_at'] ?? null,
+                'lastLoginIp' => $row['last_login_ip'] ?? null,
+                'lastAccessAt' => $row['last_access'] ?? null,
+                'lastVisitLabel' => opstop_relative_visit($row['last_access'] ?? null),
+                'isBanned' => !empty($row['is_banned']),
+            ];
+        }
+    } catch (Throwable $e) {}
+
+    jsonResponse([
+        'success' => true,
+        'days' => $days,
+        'totals' => $totals,
+        'series' => $series,
+        'byDistrict' => $byDistrict,
+        'byPlan' => $byPlan,
+        'byVehicle' => $byVehicle,
+        'recentSignups' => $recentUsers,
+        'lastAccess' => $lastAccess,
+        'generatedAt' => date('c'),
     ]);
 }
 

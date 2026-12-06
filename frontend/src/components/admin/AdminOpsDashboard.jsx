@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   AlertTriangle, Ban, Crown, Flag, History, Megaphone, MessageSquare,
-  TrendingUp, Users, FileText, ArrowRight, CheckCircle2, LifeBuoy,
+  TrendingUp, Users, FileText, ArrowRight, CheckCircle2, LifeBuoy, BarChart3,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -37,7 +37,8 @@ export default function AdminOpsDashboard({ overview, onGoTab, isAdmin }) {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-            <Metric label="Utilizadores" value={o.users} hint={`+${o.newUsers7d || 0} / 7 dias`} onClick={() => onGoTab('users')} />
+            <Metric label="Utilizadores" value={o.users} hint={`+${o.newUsersToday || 0} hoje · +${o.newUsers7d || 0} / 7d`} onClick={() => onGoTab(isAdmin ? 'analytics' : 'users')} />
+            <Metric label="Ativos 7 dias" value={o.active7d} hint={`${o.newUsers30d || 0} novos / 30d`} onClick={() => onGoTab(isAdmin ? 'analytics' : 'users')} />
             <Metric label="Posts ativos" value={o.posts} hint={`${o.posts24h || 0} nas 24h`} onClick={() => onGoTab('posts')} />
             <Metric label="Comentários" value={o.comments} hint={`${o.comments24h || 0} nas 24h`} onClick={() => onGoTab('comments')} />
             <Metric label="Logins 24h" value={o.logins24h} onClick={() => onGoTab('logs')} />
@@ -99,6 +100,7 @@ export default function AdminOpsDashboard({ overview, onGoTab, isAdmin }) {
           <CardContent className="grid grid-cols-2 gap-2">
             {[
               { tab: 'tickets', icon: LifeBuoy, label: 'Tickets suporte' },
+              isAdmin && { tab: 'analytics', icon: BarChart3, label: 'Analytics users' },
               isAdmin && { tab: 'users', icon: Users, label: 'Users / ban / roles' },
               isAdmin && { tab: 'plans', icon: Crown, label: 'Planos & pagamentos' },
               isAdmin && { tab: 'ads', icon: Megaphone, label: 'Publicidade' },
