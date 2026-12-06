@@ -13,16 +13,9 @@ export function useTheme() {
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
-    // Check localStorage first
     const prefs = storage.getPreferences() || {};
-    if (prefs.theme) return prefs.theme;
-    
-    // Check system preference
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-      return 'light';
-    }
-    
-    // Default to dark
+    // Explicit user choice wins; otherwise dark by default (brand)
+    if (prefs.theme === 'light' || prefs.theme === 'dark') return prefs.theme;
     return 'dark';
   });
 
@@ -30,25 +23,16 @@ export function ThemeProvider({ children }) {
     const root = window.document.documentElement;
     root.classList.remove('light', 'dark');
     root.classList.add(theme);
-    
-    // Save to preferences
+
     const prefs = storage.getPreferences() || {};
     storage.setPreferences({ ...prefs, theme });
+
+    // Keep browser chrome in sync with brand red on dark
+    const metaTheme = document.querySelector('meta[name="theme-color"]:not([media])');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'dark' ? '#E02020' : '#E02020');
+    }
   }, [theme]);
-
-  // Listen for system theme changes
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
-    const handleChange = (e) => {
-      const prefs = storage.getPreferences() || {};
-      if (!prefs.theme) {
-        setTheme(e.matches ? 'light' : 'dark');
-      }
-    };
-
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, []);
 
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
@@ -59,7 +43,7 @@ export function ThemeProvider({ children }) {
     setTheme,
     toggleTheme,
     isDark: theme === 'dark',
-    isLight: theme === 'light'
+    isLight: theme === 'light',
   };
 
   return (

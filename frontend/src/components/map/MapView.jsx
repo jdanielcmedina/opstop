@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { 
   Shield, 
   AlertTriangle, 
@@ -10,7 +9,6 @@ import {
   Radio, 
   Construction, 
   MoreHorizontal,
-  Navigation,
   ThumbsUp,
   ThumbsDown,
   MessageCircle,
@@ -19,6 +17,7 @@ import {
 import { formatDistanceToNow } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import L from 'leaflet';
+import { getMapTileConfig } from '@/utils/mapTiles';
 
 // Fix Leaflet icon issue
 delete L.Icon.Default.prototype._getIconUrl;
@@ -99,10 +98,11 @@ function LocationMarker({ userLocation }) {
   return <Marker position={userLocation} icon={userIcon} />;
 }
 
-export default function MapView({ posts, selectedPost, onSelectPost, userLocation, reactions }) {
+export default function MapView({ posts, selectedPost, onSelectPost, userLocation, reactions, locateToken = 0 }) {
   const { isDark } = useTheme();
   const [mapCenter, setMapCenter] = useState([39.5, -8.0]);
   const [mapZoom, setMapZoom] = useState(7);
+  const tile = getMapTileConfig(isDark);
 
   useEffect(() => {
     if (selectedPost) {
@@ -114,12 +114,12 @@ export default function MapView({ posts, selectedPost, onSelectPost, userLocatio
     }
   }, [selectedPost, userLocation]);
 
-  const goToUserLocation = () => {
-    if (userLocation) {
+  useEffect(() => {
+    if (locateToken && userLocation) {
       setMapCenter(userLocation);
       setMapZoom(15);
     }
-  };
+  }, [locateToken, userLocation]);
 
   const postsWithLocation = posts.filter(p => p.latitude && p.longitude);
 
@@ -133,12 +133,9 @@ export default function MapView({ posts, selectedPost, onSelectPost, userLocatio
         style={{ height: '100%', zIndex: 0 }}
       >
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url={
-            isDark
-              ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-              : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          }
+          attribution={tile.attribution}
+          url={tile.url}
+          maxZoom={tile.maxZoom}
         />
         
         <ChangeMapView center={mapCenter} zoom={mapZoom} />
@@ -199,16 +196,6 @@ export default function MapView({ posts, selectedPost, onSelectPost, userLocatio
           );
         })}
       </MapContainer>
-
-      {userLocation && (
-        <Button
-          onClick={goToUserLocation}
-          size="icon"
-          className="absolute bottom-6 right-4 z-[1000] h-12 w-12 rounded-full bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg"
-        >
-          <Navigation className="h-5 w-5" />
-        </Button>
-      )}
 
       <div className="absolute top-4 right-4 z-[1000] bg-card/90 backdrop-blur-sm rounded-xl p-3 border border-border">
         <p className="text-xs text-muted-foreground mb-2 font-medium">Legenda</p>

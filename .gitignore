@@ -16,6 +16,12 @@ build/
 backend/.env
 backend/.env.remote
 frontend/.env
+frontend/.env.local
+api/.env
+api/vendor/
+
+# Local overlays synced from VPS (not part of upstream branch)
+prod-snapshot/
 
 # Logs
 *.log

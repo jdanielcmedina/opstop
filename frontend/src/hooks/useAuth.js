@@ -2,93 +2,121 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import api from '@/config/api';
 import { storage } from '@/utils/storage';
 
+function hasSessionHint() {
+  try {
+    return Boolean(localStorage.getItem('auth_token') || storage.getUser());
+  } catch {
+    return false;
+  }
+}
+
 export function useAuth() {
   // Load from localStorage first for instant display
   const [user, setUser] = useState(() => storage.getUser());
   const [userProfile, setUserProfile] = useState(() => storage.getUserProfile());
   const [loading, setLoading] = useState(true);
-  const checkingRef = useRef(false); // Prevent concurrent checks
+  const checkingRef = useRef(false);
+  const queuedForceRef = useRef(false);
 
-  const checkAuth = useCallback(async () => {
-    // Prevent concurrent calls
+  const checkAuth = useCallback(async (opts = {}) => {
+    const force = Boolean(opts.force);
     if (checkingRef.current) {
+      if (force) queuedForceRef.current = true;
       return;
     }
-    
+
     checkingRef.current = true;
     try {
       const response = await api.get('/auth/check');
-      
-      // Check if authenticated
+
       if (!response.data.success || !response.data.authenticated) {
         setUser(null);
         setUserProfile(null);
-        storage.clearUserData();
+        // Only clear persisted auth when we thought we were logged in
+        if (hasSessionHint()) {
+          storage.clearUserData();
+          localStorage.removeItem('auth_token');
+        }
         setLoading(false);
         return;
       }
 
       const userData = response.data.user;
-      
-      // Save to localStorage
+
+      // Keep-alive: persist refreshed long-lived JWT (+ cookie set by API)
+      if (response.data.token) {
+        localStorage.setItem('auth_token', response.data.token);
+        try {
+          api.defaults.headers.common.Authorization = `Bearer ${response.data.token}`;
+        } catch (_) { /* ignore */ }
+      }
+
       storage.setUser(userData);
       storage.setUserProfile(userData);
       setUser(userData);
       setUserProfile(userData);
-      
     } catch (error) {
-      // 401 errors are expected for guests (users not authenticated)
-      // Don't log or show these errors as they're normal behavior
       const isUnauthorized = error.response?.status === 401;
-      
+
       if (!isUnauthorized) {
         console.error('Auth check error:', error);
       }
-      
-      setUser(null);
-      setUserProfile(null);
-      // Don't clear localStorage on unauthorized - it's expected for guests
-      // Only clear if there was cached data that's now invalid
-      const cachedUser = storage.getUser();
-      if (cachedUser) {
-        storage.clearUserData();
+
+      // Network blips should not wipe a warm session
+      if (isUnauthorized || !hasSessionHint()) {
+        setUser(null);
+        setUserProfile(null);
+        if (hasSessionHint()) {
+          storage.clearUserData();
+          localStorage.removeItem('auth_token');
+        }
       }
     } finally {
       setLoading(false);
       checkingRef.current = false;
+      if (queuedForceRef.current) {
+        queuedForceRef.current = false;
+        // Re-run after login just completed
+        setTimeout(() => {
+          checkAuth({ force: true });
+        }, 0);
+      }
     }
   }, []);
 
   useEffect(() => {
-    // Load from cache first for instant display
     const cachedUser = storage.getUser();
     const cachedProfile = storage.getUserProfile();
-    
-    if (cachedUser) {
-      setUser(cachedUser);
-    }
-    if (cachedProfile) {
-      setUserProfile(cachedProfile);
-    }
-    
-    // Set loading to false initially if no cache (for guests)
-    if (!cachedUser && !cachedProfile) {
+
+    if (cachedUser) setUser(cachedUser);
+    if (cachedProfile) setUserProfile(cachedProfile);
+
+    if (!cachedUser && !cachedProfile && !localStorage.getItem('auth_token')) {
       setLoading(false);
     }
-    
-    // Then check with server (silently handles 401 for guests)
+
     checkAuth();
-    
-    // Listen for auth changes (only if authenticated to avoid unnecessary calls)
-    let interval = null;
-    if (cachedUser) {
-      interval = setInterval(() => {
+
+    // Keep-alive while a session token exists (not only warm user cache)
+    const interval = setInterval(() => {
+      if (localStorage.getItem('auth_token')) {
         checkAuth();
-      }, 60000); // Check every minute if user is cached
-    }
+      }
+    }, 5 * 60 * 1000);
+
+    const onFocus = () => {
+      if (localStorage.getItem('auth_token')) {
+        checkAuth();
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') onFocus();
+    });
 
     return () => {
-      if (interval) clearInterval(interval);
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
     };
   }, [checkAuth]);
 
@@ -98,12 +126,10 @@ export function useAuth() {
     } catch (error) {
       console.error('Error logging out:', error);
     } finally {
-      // Always clear localStorage and state
       storage.clearUserData();
       localStorage.removeItem('auth_token');
       setUser(null);
       setUserProfile(null);
-      // Redirect to home
       window.location.href = '/';
     }
   };

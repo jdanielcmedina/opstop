@@ -19,13 +19,25 @@ const getApiUrl = () => {
 
 const API_BASE_URL = getApiUrl();
 
-// Create axios instance
+// Create axios instance — withCredentials so HttpOnly session cookie is sent same-origin
 const api = axios.create({
   baseURL: API_BASE_URL,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json'
   }
 });
+
+const AUTH_FLOW_PATHS = [
+  '/auth/magic-link',
+  '/auth/handoff',
+  '/auth/check',
+  '/auth/logout',
+];
+
+function isAuthFlowRequest(url = '') {
+  return AUTH_FLOW_PATHS.some((p) => String(url).includes(p));
+}
 
 // Request interceptor - Add auth token if available
 api.interceptors.request.use(
@@ -47,22 +59,38 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
-    // Handle 401 - Unauthorized
-    // Only redirect if it's a token expiration issue, not login errors
     if (error.response?.status === 401) {
       const errorCode = error.response?.data?.error?.code;
-      
-      // Don't redirect on login errors - let the component handle them
-      if (errorCode === 'INVALID_CREDENTIALS' || errorCode === 'GOOGLE_ACCOUNT_ONLY') {
+      const url = error.config?.url || '';
+
+      // Never hard-redirect during magic-link / handoff / check — pages handle UX
+      if (
+        isAuthFlowRequest(url) ||
+        errorCode === 'INVALID_CREDENTIALS' ||
+        errorCode === 'GOOGLE_ACCOUNT_ONLY' ||
+        errorCode === 'INVALID_TOKEN' ||
+        errorCode === 'INVALID_HANDOFF' ||
+        errorCode === 'USER_ERROR' ||
+        errorCode === 'USER_NOT_FOUND' ||
+        errorCode === 'EMAIL_EXISTS' ||
+        errorCode === 'VALIDATION_ERROR' ||
+        errorCode === 'PASSWORD_AUTH_DISABLED'
+      ) {
         return Promise.reject(error);
       }
-      
-      // Only redirect for token expiration/auth issues
+
       localStorage.removeItem('auth_token');
       localStorage.removeItem('user');
       localStorage.removeItem('userProfile');
-      // Redirect to home (landing page will show login modal)
-      window.location.href = '/';
+      try {
+        localStorage.removeItem('opstop_user');
+        localStorage.removeItem('opstop_user_profile');
+      } catch (_) {
+        /* ignore */
+      }
+      if (!window.location.pathname.startsWith('/auth/')) {
+        window.location.href = '/';
+      }
     }
     return Promise.reject(error);
   }
