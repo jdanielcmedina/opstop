@@ -267,6 +267,9 @@ if ($path === '/users' && $method === 'GET') {
     $search = trim((string)($queryParams['search'] ?? ''));
     $limit = min(max((int)($queryParams['limit'] ?? 50), 1), 200);
     $offset = max((int)($queryParams['offset'] ?? 0), 0);
+    $role = trim((string)($queryParams['role'] ?? ''));
+    $plan = trim((string)($queryParams['plan'] ?? $queryParams['subscription_status'] ?? ''));
+    $banned = $queryParams['banned'] ?? null;
 
     $where = [];
     if ($search !== '') {
@@ -275,6 +278,17 @@ if ($path === '/users' && $method === 'GET') {
             'username[~]' => $search,
             'name[~]' => $search
         ];
+    }
+    if ($role !== '' && in_array($role, ['user', 'moderator', 'admin'], true)) {
+        $where['role'] = $role;
+    }
+    if ($plan !== '' && in_array($plan, ['free', 'plus', 'premium'], true)) {
+        $where['subscription_status'] = $plan;
+    }
+    if ($banned === '1' || $banned === 'true') {
+        $where['is_banned'] = 1;
+    } elseif ($banned === '0' || $banned === 'false') {
+        $where['is_banned'] = 0;
     }
 
     $rows = $database->select('users', '*', array_merge($where, [
@@ -396,6 +410,14 @@ if (preg_match('#^/users/([A-Za-z0-9_-]+)$#', $path, $matches) && in_array($meth
             jsonResponse(['error' => 'Invalid subscription_status'], 400);
         }
         $updateData['subscription_status'] = $body['subscription_status'];
+        if ($body['subscription_status'] === 'free') {
+            $updateData['subscription_payment_status'] = 'none';
+        } elseif (!isset($body['subscription_payment_status'])) {
+            $updateData['subscription_payment_status'] = 'active';
+        }
+    }
+    if (isset($body['subscription_payment_status'])) {
+        $updateData['subscription_payment_status'] = $body['subscription_payment_status'];
     }
     if (isset($body['points'])) {
         $updateData['points'] = (int)$body['points'];

@@ -38,16 +38,77 @@ if ($path === '/admin/overview' && $method === 'GET') {
     $user = getCurrentUser($database);
     opstop_require_staff($user);
 
+    $dayAgo = date('Y-m-d H:i:s', time() - 86400);
+    $weekAgo = date('Y-m-d H:i:s', time() - 7 * 86400);
+
     $totalUsers = (int) $database->count('users');
     $totalPosts = (int) $database->count('posts', ['isActive' => 1]);
     $totalComments = (int) $database->count('comments', ['isActive' => 1]);
     $pendingReports = (int) $database->count('reports', ['status' => 'pending']);
+
+    $banned = 0;
+    $staffCount = 0;
+    $plusUsers = 0;
+    $premiumUsers = 0;
+    $pendingPayments = 0;
+    $newUsers7d = 0;
+    $posts24h = 0;
+    $comments24h = 0;
+    $activeAds = 0;
+    $inactiveAds = 0;
+    $adViews = 0;
+    $adClicks = 0;
     $logins24h = 0;
+
+    try { $banned = (int) $database->count('users', ['is_banned' => 1]); } catch (Throwable $e) {}
+    try { $staffCount = (int) $database->count('users', ['role' => ['admin', 'moderator']]); } catch (Throwable $e) {}
+    try { $plusUsers = (int) $database->count('users', ['subscription_status' => 'plus']); } catch (Throwable $e) {}
+    try { $premiumUsers = (int) $database->count('users', ['subscription_status' => 'premium']); } catch (Throwable $e) {}
     try {
-        $logins24h = (int) $database->count('login_logs', [
-            'created_at[>=]' => date('Y-m-d H:i:s', time() - 86400),
+        $pendingPayments = (int) $database->count('users', [
+            'subscription_payment_status' => ['pending', 'awaiting', 'manual'],
         ]);
+    } catch (Throwable $e) {
+        try {
+            $pendingPayments = (int) $database->count('users', [
+                'subscription_status' => ['plus', 'premium'],
+                'subscription_payment_status' => 'pending',
+            ]);
+        } catch (Throwable $e2) {}
+    }
+    try { $newUsers7d = (int) $database->count('users', ['created_at[>=]' => $weekAgo]); } catch (Throwable $e) {}
+    try { $posts24h = (int) $database->count('posts', ['createdAt[>=]' => $dayAgo]); } catch (Throwable $e) {
+        try { $posts24h = (int) $database->count('posts', ['created_at[>=]' => $dayAgo]); } catch (Throwable $e2) {}
+    }
+    try { $comments24h = (int) $database->count('comments', ['createdAt[>=]' => $dayAgo]); } catch (Throwable $e) {
+        try { $comments24h = (int) $database->count('comments', ['created_at[>=]' => $dayAgo]); } catch (Throwable $e2) {}
+    }
+    try { $activeAds = (int) $database->count('ads', ['active' => 1]); } catch (Throwable $e) {}
+    try { $inactiveAds = (int) $database->count('ads', ['active' => 0]); } catch (Throwable $e) {}
+    try {
+        $adRows = $database->select('ads', ['views', 'clicks']) ?: [];
+        foreach ($adRows as $a) {
+            $adViews += (int) ($a['views'] ?? 0);
+            $adClicks += (int) ($a['clicks'] ?? 0);
+        }
     } catch (Throwable $e) {}
+    try {
+        $logins24h = (int) $database->count('login_logs', ['created_at[>=]' => $dayAgo]);
+    } catch (Throwable $e) {}
+
+    $attention = [];
+    if ($pendingReports > 0) {
+        $attention[] = ['key' => 'reports', 'label' => 'Denúncias pendentes', 'count' => $pendingReports, 'tab' => 'reports', 'severity' => 'high'];
+    }
+    if ($pendingPayments > 0) {
+        $attention[] = ['key' => 'payments', 'label' => 'Subscrições a confirmar', 'count' => $pendingPayments, 'tab' => 'plans', 'severity' => 'medium'];
+    }
+    if ($banned > 0) {
+        $attention[] = ['key' => 'banned', 'label' => 'Contas banidas', 'count' => $banned, 'tab' => 'users', 'severity' => 'low'];
+    }
+    if ($activeAds === 0) {
+        $attention[] = ['key' => 'ads', 'label' => 'Sem anúncios ativos', 'count' => 0, 'tab' => 'ads', 'severity' => 'low'];
+    }
 
     jsonResponse([
         'success' => true,
@@ -57,8 +118,126 @@ if ($path === '/admin/overview' && $method === 'GET') {
             'comments' => $totalComments,
             'pendingReports' => $pendingReports,
             'logins24h' => $logins24h,
+            'banned' => $banned,
+            'staff' => $staffCount,
+            'plusUsers' => $plusUsers,
+            'premiumUsers' => $premiumUsers,
+            'paidUsers' => $plusUsers + $premiumUsers,
+            'pendingPayments' => $pendingPayments,
+            'newUsers7d' => $newUsers7d,
+            'posts24h' => $posts24h,
+            'comments24h' => $comments24h,
+            'activeAds' => $activeAds,
+            'inactiveAds' => $inactiveAds,
+            'adViews' => $adViews,
+            'adClicks' => $adClicks,
+            'attention' => $attention,
         ],
     ]);
+}
+
+// Subscription / payment queue for admin
+if ($path === '/admin/subscriptions' && $method === 'GET') {
+    $routeHandled = true;
+    $staff = getCurrentUser($database);
+    opstop_require_staff($staff);
+    if (($staff['role'] ?? '') !== 'admin') {
+        jsonResponse(['error' => 'Forbidden'], 403);
+    }
+
+    $limit = min(max((int) ($queryParams['limit'] ?? 80), 1), 200);
+    $filter = strtolower((string) ($queryParams['filter'] ?? 'paid')); // paid|pending|all
+
+    $where = ['ORDER' => ['updated_at' => 'DESC'], 'LIMIT' => $limit];
+    if ($filter === 'pending') {
+        $where['subscription_payment_status'] = ['pending', 'awaiting', 'manual'];
+    } elseif ($filter === 'paid') {
+        $where['subscription_status'] = ['plus', 'premium'];
+    }
+
+    $rows = [];
+    try {
+        $rows = $database->select('users', [
+            'id', 'email', 'username', 'name', 'role', 'subscription_status',
+            'subscription_expiry', 'subscription_payment_status', 'subscription_notes',
+            'created_at', 'updated_at', 'last_seen_at', 'last_login_at', 'is_banned',
+        ], $where) ?: [];
+    } catch (Throwable $e) {
+        // fallback without updated_at ordering
+        unset($where['ORDER']);
+        $where['ORDER'] = ['created_at' => 'DESC'];
+        try {
+            $rows = $database->select('users', '*', $where) ?: [];
+        } catch (Throwable $e2) {
+            $rows = [];
+        }
+    }
+
+    $out = [];
+    foreach ($rows as $row) {
+        if ($filter === 'paid' && !in_array(($row['subscription_status'] ?? 'free'), ['plus', 'premium'], true)) {
+            continue;
+        }
+        $out[] = [
+            'id' => $row['id'],
+            'email' => $row['email'] ?? null,
+            'username' => $row['username'] ?? null,
+            'name' => $row['name'] ?? null,
+            'role' => $row['role'] ?? 'user',
+            'subscription_status' => $row['subscription_status'] ?? 'free',
+            'subscription_expiry' => $row['subscription_expiry'] ?? null,
+            'subscription_payment_status' => $row['subscription_payment_status'] ?? 'none',
+            'subscription_notes' => $row['subscription_notes'] ?? null,
+            'is_banned' => (int) ($row['is_banned'] ?? 0),
+            'created_at' => $row['created_at'] ?? null,
+            'lastVisitLabel' => opstop_relative_visit($row['last_seen_at'] ?? $row['last_login_at'] ?? null),
+        ];
+    }
+
+    jsonResponse(['success' => true, 'subscriptions' => $out]);
+}
+
+// Recent comments for staff moderation
+if ($path === '/admin/comments' && $method === 'GET') {
+    $routeHandled = true;
+    $staff = getCurrentUser($database);
+    opstop_require_staff($staff);
+
+    $limit = min(max((int) ($queryParams['limit'] ?? 50), 1), 150);
+    $rows = [];
+    try {
+        $rows = $database->select('comments', '*', [
+            'isActive' => 1,
+            'ORDER' => ['createdAt' => 'DESC'],
+            'LIMIT' => $limit,
+        ]) ?: [];
+    } catch (Throwable $e) {
+        try {
+            $rows = $database->select('comments', '*', [
+                'ORDER' => ['created_at' => 'DESC'],
+                'LIMIT' => $limit,
+            ]) ?: [];
+        } catch (Throwable $e2) {
+            $rows = [];
+        }
+    }
+
+    $out = [];
+    foreach ($rows as $c) {
+        $uid = $c['userId'] ?? $c['author_id'] ?? null;
+        $u = $uid ? $database->get('users', ['id', 'username', 'name', 'avatar', 'photo_url'], ['id' => $uid]) : null;
+        $out[] = [
+            'id' => $c['id'],
+            'postId' => $c['postId'] ?? $c['post_id'] ?? null,
+            'userId' => $uid,
+            'username' => $u['username'] ?? null,
+            'avatarUrl' => opstop_admin_avatar_url($u),
+            'content' => $c['content'] ?? '',
+            'createdAt' => $c['createdAt'] ?? $c['created_at'] ?? null,
+        ];
+    }
+
+    jsonResponse(['success' => true, 'comments' => $out]);
 }
 
 // Login / moderation logs

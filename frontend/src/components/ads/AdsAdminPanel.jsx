@@ -158,7 +158,9 @@ export default function AdsAdminPanel() {
             <Megaphone className="h-4 w-4" />
             {editingId ? 'Editar anúncio' : 'Novo anúncio'}
           </CardTitle>
-          <CardDescription>Feed ou sidebar · nacional ou por distrito</CardDescription>
+          <CardDescription>
+            Feed ou sidebar · nacional ou por distrito. Pedidos comerciais: WhatsApp +351 929 327 538.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={submit} className="space-y-3">

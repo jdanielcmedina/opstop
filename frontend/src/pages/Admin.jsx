@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Loader2, Shield, Trash2, Users, Flag, FileText, Ban, CheckCircle2, XCircle,
-  History, AlertTriangle, Pencil, Save, X, Megaphone,
+  History, AlertTriangle, Pencil, Save, X, Megaphone, LayoutDashboard, Crown, MessageSquare,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,7 @@ import { useAuth } from '@/hooks/useAuth';
 import api, { API_BASE_URL } from '@/config/api';
 import { AGE_BRACKETS, DISTRICTS, GENDERS, VEHICLE_TYPES } from '@/utils/profileOptions';
 import AdsAdminPanel from '@/components/ads/AdsAdminPanel';
+import AdminOpsDashboard from '@/components/admin/AdminOpsDashboard';
 
 function isStaff(user) {
   const role = (user?.role || '').toLowerCase();
@@ -34,7 +35,7 @@ const emptyEdit = {
 export default function Admin() {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
-  const [tab, setTab] = useState('users');
+  const [tab, setTab] = useState('ops');
   const [reports, setReports] = useState([]);
   const [users, setUsers] = useState([]);
   const [posts, setPosts] = useState([]);
@@ -42,7 +43,10 @@ export default function Admin() {
   const [flags, setFlags] = useState([]);
   const [conflicts, setConflicts] = useState([]);
   const [overview, setOverview] = useState(null);
+  const [subscriptions, setSubscriptions] = useState([]);
+  const [adminComments, setAdminComments] = useState([]);
   const [search, setSearch] = useState('');
+  const [userFilter, setUserFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
@@ -61,16 +65,26 @@ export default function Admin() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, authLoading]);
 
+  const buildUsersQuery = (filter = userFilter, q = search) => {
+    const params = new URLSearchParams({ limit: '80' });
+    if (q.trim()) params.set('search', q.trim());
+    if (filter === 'banned') params.set('banned', '1');
+    if (filter === 'admin' || filter === 'moderator' || filter === 'user') params.set('role', filter);
+    if (filter === 'plus' || filter === 'premium' || filter === 'free') params.set('plan', filter);
+    return `/users?${params.toString()}`;
+  };
+
   const loadAll = async () => {
     setLoading(true);
     setError('');
     try {
-      const [repRes, postRes, ovRes, logRes, flagRes] = await Promise.all([
+      const [repRes, postRes, ovRes, logRes, flagRes, commentsRes] = await Promise.all([
         api.get('/reports?status=pending&limit=50').catch(() => ({ data: { reports: [] } })),
         api.get('/posts?limit=40').catch(() => ({ data: { posts: [] } })),
         api.get('/admin/overview').catch(() => ({ data: { overview: null } })),
         api.get('/admin/logs?type=login&limit=40').catch(() => ({ data: { logs: [] } })),
         api.get('/admin/moderation/flags').catch(() => ({ data: { flagged: [], conflicts: [] } })),
+        api.get('/admin/comments?limit=40').catch(() => ({ data: { comments: [] } })),
       ]);
       setReports(repRes.data.reports || []);
       setPosts(postRes.data.posts || []);
@@ -78,9 +92,14 @@ export default function Admin() {
       setLogs(logRes.data.logs || []);
       setFlags(flagRes.data.flagged || []);
       setConflicts(flagRes.data.conflicts || []);
+      setAdminComments(commentsRes.data.comments || []);
       if (isAdmin) {
-        const usersRes = await api.get('/users?limit=50').catch(() => ({ data: { users: [] } }));
+        const [usersRes, subRes] = await Promise.all([
+          api.get(buildUsersQuery()).catch(() => ({ data: { users: [] } })),
+          api.get('/admin/subscriptions?filter=paid&limit=80').catch(() => ({ data: { subscriptions: [] } })),
+        ]);
         setUsers(usersRes.data.users || []);
+        setSubscriptions(subRes.data.subscriptions || []);
       }
     } catch (err) {
       setError(err.response?.data?.error?.message || err.response?.data?.error || err.message || 'Erro ao carregar painel');
@@ -89,14 +108,49 @@ export default function Admin() {
     }
   };
 
-  const searchUsers = async () => {
+  const searchUsers = async (filter = userFilter) => {
     if (!isAdmin) return;
     setBusyId('search');
     try {
-      const res = await api.get(`/users?limit=50&search=${encodeURIComponent(search.trim())}`);
+      const res = await api.get(buildUsersQuery(filter, search));
       setUsers(res.data.users || []);
+      setUserFilter(filter);
     } catch (err) {
       setError(err.response?.data?.error || 'Erro na pesquisa');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const setPlanQuick = async (userId, plan) => {
+    if (!isAdmin) return;
+    setBusyId(`plan-${userId}`);
+    try {
+      await api.patch(`/users/${userId}`, {
+        subscription_status: plan,
+        subscription_payment_status: plan === 'free' ? 'none' : 'active',
+        subscription_notes: plan === 'free'
+          ? null
+          : `Ativado manualmente (WhatsApp) em ${new Date().toISOString().slice(0, 10)}`,
+      });
+      await loadAll();
+      if (selectedUser === userId) await openUser(userId);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Erro ao atualizar plano');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const deleteComment = async (commentId) => {
+    if (!confirm('Apagar este comentário?')) return;
+    setBusyId(commentId);
+    try {
+      await api.delete(`/comments/${commentId}`);
+      setAdminComments((prev) => prev.filter((c) => c.id !== commentId));
+      setFlags((prev) => prev.filter((f) => !(f.type === 'comment' && f.id === commentId)));
+    } catch (err) {
+      setError(err.response?.data?.error || 'Erro ao apagar comentário');
     } finally {
       setBusyId(null);
     }
@@ -213,36 +267,28 @@ export default function Admin() {
       </header>
 
       <div className="max-w-5xl mx-auto px-4 pt-4 space-y-4">
-        {overview && (
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-center">
-            {[
-              ['Users', overview.users],
-              ['Posts', overview.posts],
-              ['Comentários', overview.comments],
-              ['Denúncias', overview.pendingReports],
-              ['Logins 24h', overview.logins24h],
-            ].map(([label, val]) => (
-              <Card key={label} className="shadow-none border-border/50">
-                <CardContent className="py-3">
-                  <p className="text-lg font-bold">{val ?? 0}</p>
-                  <p className="text-[11px] text-muted-foreground">{label}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-
         {error && <div className="text-sm text-destructive border border-destructive/30 rounded-lg p-3">{String(error)}</div>}
 
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-6' : 'grid-cols-4'} h-auto`}>
-            {isAdmin && <TabsTrigger value="users" className="text-xs"><Users className="h-3.5 w-3.5 mr-1" />Users</TabsTrigger>}
-            {isAdmin && <TabsTrigger value="ads" className="text-xs"><Megaphone className="h-3.5 w-3.5 mr-1" />Ads</TabsTrigger>}
-            <TabsTrigger value="moderation" className="text-xs"><AlertTriangle className="h-3.5 w-3.5 mr-1" />Moderação</TabsTrigger>
-            <TabsTrigger value="reports" className="text-xs"><Flag className="h-3.5 w-3.5 mr-1" />Denúncias</TabsTrigger>
-            <TabsTrigger value="posts" className="text-xs"><FileText className="h-3.5 w-3.5 mr-1" />Posts</TabsTrigger>
-            <TabsTrigger value="logs" className="text-xs"><History className="h-3.5 w-3.5 mr-1" />Logs</TabsTrigger>
+          <TabsList className="flex w-full flex-wrap h-auto gap-1 justify-start">
+            <TabsTrigger value="ops" className="text-[11px] px-2"><LayoutDashboard className="h-3.5 w-3.5 mr-1" />Ops</TabsTrigger>
+            {isAdmin && <TabsTrigger value="users" className="text-[11px] px-2"><Users className="h-3.5 w-3.5 mr-1" />Users</TabsTrigger>}
+            {isAdmin && <TabsTrigger value="plans" className="text-[11px] px-2"><Crown className="h-3.5 w-3.5 mr-1" />Planos</TabsTrigger>}
+            {isAdmin && <TabsTrigger value="ads" className="text-[11px] px-2"><Megaphone className="h-3.5 w-3.5 mr-1" />Ads</TabsTrigger>}
+            <TabsTrigger value="moderation" className="text-[11px] px-2"><AlertTriangle className="h-3.5 w-3.5 mr-1" />Mod</TabsTrigger>
+            <TabsTrigger value="reports" className="text-[11px] px-2"><Flag className="h-3.5 w-3.5 mr-1" />Denúncias</TabsTrigger>
+            <TabsTrigger value="posts" className="text-[11px] px-2"><FileText className="h-3.5 w-3.5 mr-1" />Posts</TabsTrigger>
+            <TabsTrigger value="comments" className="text-[11px] px-2"><MessageSquare className="h-3.5 w-3.5 mr-1" />Coment.</TabsTrigger>
+            <TabsTrigger value="logs" className="text-[11px] px-2"><History className="h-3.5 w-3.5 mr-1" />Logs</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="ops" className="mt-4">
+            {loading && !overview ? (
+              <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+            ) : (
+              <AdminOpsDashboard overview={overview} isAdmin={isAdmin} onGoTab={setTab} />
+            )}
+          </TabsContent>
 
           {isAdmin && (
             <TabsContent value="ads" className="mt-4">
@@ -251,10 +297,69 @@ export default function Admin() {
           )}
 
           {isAdmin && (
+            <TabsContent value="plans" className="space-y-3 mt-4">
+              <Card className="shadow-none border-border/60">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Subscrições (WhatsApp → ativação manual)</CardTitle>
+                  <CardDescription>
+                    Quando alguém pedir Plus/Premium no WhatsApp (+351 929 327 538), confirma o email e ativa aqui o plano.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    <span className="rounded-full bg-muted px-2.5 py-1">Plus: {overview?.plusUsers ?? 0}</span>
+                    <span className="rounded-full bg-muted px-2.5 py-1">Premium: {overview?.premiumUsers ?? 0}</span>
+                    <span className="rounded-full bg-muted px-2.5 py-1">Pendentes: {overview?.pendingPayments ?? 0}</span>
+                  </div>
+                  {subscriptions.length === 0 && (
+                    <p className="text-sm text-muted-foreground py-4">Ainda sem contas Plus/Premium. Ativa a partir da ficha do user ou pesquisa abaixo.</p>
+                  )}
+                  {subscriptions.map((s) => (
+                    <div key={s.id} className="border border-border/50 rounded-lg p-3 flex flex-wrap items-center gap-2 justify-between">
+                      <button type="button" className="text-left min-w-0" onClick={() => openUser(s.id)}>
+                        <p className="text-sm font-medium truncate">{s.username || s.email}</p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {s.email} · {s.subscription_status} · pagamento {s.subscription_payment_status || '—'} · visita {s.lastVisitLabel}
+                        </p>
+                      </button>
+                      <div className="flex flex-wrap gap-1">
+                        <Button size="sm" variant="outline" disabled={busyId === `plan-${s.id}`} onClick={() => setPlanQuick(s.id, 'plus')}>Plus</Button>
+                        <Button size="sm" disabled={busyId === `plan-${s.id}`} onClick={() => setPlanQuick(s.id, 'premium')}>Premium</Button>
+                        <Button size="sm" variant="secondary" disabled={busyId === `plan-${s.id}`} onClick={() => setPlanQuick(s.id, 'free')}>Free</Button>
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </TabsContent>
+          )}
+
+          {isAdmin && (
             <TabsContent value="users" className="space-y-3 mt-4">
               <div className="flex gap-2">
                 <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Pesquisar username / email" onKeyDown={(e) => e.key === 'Enter' && searchUsers()} />
-                <Button onClick={searchUsers} disabled={busyId === 'search'}>{busyId === 'search' ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Pesquisar'}</Button>
+                <Button onClick={() => searchUsers()} disabled={busyId === 'search'}>{busyId === 'search' ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Pesquisar'}</Button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  ['all', 'Todos'],
+                  ['banned', 'Banidos'],
+                  ['premium', 'Premium'],
+                  ['plus', 'Plus'],
+                  ['free', 'Free'],
+                  ['admin', 'Admins'],
+                  ['moderator', 'Mods'],
+                ].map(([id, label]) => (
+                  <Button
+                    key={id}
+                    size="sm"
+                    variant={userFilter === id ? 'default' : 'outline'}
+                    className="h-8 text-xs"
+                    onClick={() => searchUsers(id)}
+                  >
+                    {label}
+                  </Button>
+                ))}
               </div>
 
               {detail && selectedUser && (
@@ -283,6 +388,9 @@ export default function Admin() {
                       <Button size="sm" variant="destructive" onClick={() => banUser(selectedUser, !detail.user?.is_banned)}>
                         <Ban className="h-4 w-4 mr-1" /> {detail.user?.is_banned ? 'Desbanir' : 'Banir'}
                       </Button>
+                      <Button size="sm" variant="secondary" disabled={busyId === `plan-${selectedUser}`} onClick={() => setPlanQuick(selectedUser, 'plus')}>Plus</Button>
+                      <Button size="sm" disabled={busyId === `plan-${selectedUser}`} onClick={() => setPlanQuick(selectedUser, 'premium')}>Premium</Button>
+                      <Button size="sm" variant="outline" disabled={busyId === `plan-${selectedUser}`} onClick={() => setPlanQuick(selectedUser, 'free')}>Free</Button>
                     </div>
 
                     {editing ? (
@@ -340,6 +448,7 @@ export default function Admin() {
                             <option value="plus">plus</option>
                             <option value="premium">premium</option>
                           </select>
+                          <p className="text-[10px] text-muted-foreground">Ativa Plus/Premium depois do contacto WhatsApp.</p>
                         </div>
                         <div className="sm:col-span-2">
                           <Button onClick={saveUser} disabled={busyId === 'save'}>
@@ -512,6 +621,34 @@ export default function Admin() {
                 </Card>
               );
             })}
+          </TabsContent>
+
+          <TabsContent value="comments" className="space-y-3 mt-4">
+            {adminComments.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-8">Sem comentários recentes.</p>
+            ) : adminComments.map((c) => (
+              <Card key={c.id} className="shadow-none border-border/60">
+                <CardContent className="py-3 space-y-2">
+                  <div className="flex items-start gap-3">
+                    <Avatar className="h-9 w-9">
+                      <AvatarImage src={avatarSrc(c.avatarUrl)} />
+                      <AvatarFallback>{(c.username || '?').charAt(0).toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium">{c.username || c.userId || '—'}</p>
+                      <p className="text-xs text-muted-foreground">{c.createdAt} · post {c.postId || '—'}</p>
+                      <p className="text-sm mt-1">{c.content}</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    {c.userId && <Button size="sm" variant="outline" onClick={() => openUser(c.userId)}>Autor</Button>}
+                    <Button size="sm" variant="destructive" disabled={busyId === c.id} onClick={() => deleteComment(c.id)}>
+                      {busyId === c.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Trash2 className="h-3.5 w-3.5 mr-1" /> Apagar</>}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
           </TabsContent>
 
           <TabsContent value="logs" className="space-y-3 mt-4">

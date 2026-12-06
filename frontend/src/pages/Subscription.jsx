@@ -7,6 +7,11 @@ import { useAuth } from '@/hooks/useAuth';
 import api from '@/config/api';
 import SiteFooter from '@/components/common/SiteFooter';
 import LoginModal from '@/components/common/LoginModal';
+import {
+  WHATSAPP_DISPLAY,
+  adsWhatsAppUrl,
+  premiumWhatsAppUrl,
+} from '@/utils/contacts';
 
 const PLANS = [
   {
@@ -36,6 +41,7 @@ const PLANS = [
       'Distintivo Plus no perfil',
     ],
     highlight: false,
+    paid: true,
   },
   {
     id: 'premium',
@@ -52,6 +58,7 @@ const PLANS = [
       'Distintivo Premium',
     ],
     highlight: true,
+    paid: true,
   },
 ];
 
@@ -72,23 +79,36 @@ export default function Subscription() {
     }
   }, [user, authLoading]);
 
-  const choosePlan = async (planId) => {
+  const openPremiumWhatsApp = (planName) => {
+    if (!user) {
+      setShowLogin(true);
+      return;
+    }
+    const url = premiumWhatsAppUrl(user.email || '');
+    // Prefer explicit plan mention
+    const withPlan = url.includes('text=')
+      ? url.replace(
+          encodeURIComponent('Olá! Pretendo subscrever o opstop.org (plano Premium/Plus). O meu email de conta é: '),
+          encodeURIComponent(`Olá! Pretendo subscrever o opstop.org (plano ${planName}). O meu email de conta é: `)
+        )
+      : url;
+    window.open(withPlan, '_blank', 'noopener,noreferrer');
+    setSuccess(`Abre o WhatsApp (${WHATSAPP_DISPLAY}) e confirma a mensagem para ativarmos o ${planName}.`);
+  };
+
+  const chooseFree = async () => {
     if (!user) {
       setShowLogin(true);
       return;
     }
     setError('');
     setSuccess('');
-    setLoading(planId);
+    setLoading('free');
     try {
-      const res = await api.post('/subscriptions/select', { plan: planId });
+      const res = await api.post('/subscriptions/select', { plan: 'free' });
       if (res.data.success) {
-        setCurrent(planId);
-        setSuccess(
-          planId === 'free'
-            ? 'Plano Free ativo.'
-            : `Pedido de ${planId.toUpperCase()} registado. Ativação após confirmação de pagamento (modo manual nesta fase).`
-        );
+        setCurrent('free');
+        setSuccess('Plano Free ativo.');
         await checkAuth?.();
       } else {
         setError(res.data.error?.message || 'Não foi possível atualizar o plano.');
@@ -124,6 +144,7 @@ export default function Subscription() {
             </CardTitle>
             <CardDescription>
               Premium desbloqueia ferramentas para quem usa a OPSTOP todos os dias na estrada.
+              A ativação é feita manualmente após contacto por WhatsApp.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
@@ -134,8 +155,30 @@ export default function Subscription() {
           </CardContent>
         </Card>
 
+        <Card className="border-emerald-500/30 shadow-none bg-emerald-500/5">
+          <CardContent className="py-4 space-y-3">
+            <p className="text-sm font-semibold flex items-center gap-2">
+              <MessageCircle className="h-4 w-4 text-emerald-600" />
+              Como subscrever
+            </p>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Contacta-nos no WhatsApp <strong className="text-foreground">{WHATSAPP_DISPLAY}</strong> e diz que
+              pretendes subscrever o <strong className="text-foreground">opstop.org</strong>. Indica o email da tua conta.
+              Para publicidade ou parcerias, usa o mesmo número.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Button className="flex-1 h-11 bg-emerald-600 hover:bg-emerald-600/90 text-white" onClick={() => openPremiumWhatsApp('Premium')}>
+                WhatsApp · Subscrever
+              </Button>
+              <Button variant="outline" className="flex-1 h-11" onClick={() => window.open(adsWhatsAppUrl(), '_blank', 'noopener,noreferrer')}>
+                Publicidade / parcerias
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
         {error && <p className="text-sm text-destructive">{error}</p>}
-        {success && <p className="text-sm text-accent">{success}</p>}
+        {success && <p className="text-sm text-emerald-600 dark:text-emerald-400">{success}</p>}
 
         {PLANS.map((plan) => {
           const active = current === plan.id;
@@ -163,22 +206,29 @@ export default function Subscription() {
                     </li>
                   ))}
                 </ul>
-                <Button
-                  className="w-full h-11"
-                  variant={active ? 'outline' : plan.highlight ? 'default' : 'secondary'}
-                  disabled={active || loading === plan.id}
-                  onClick={() => choosePlan(plan.id)}
-                >
-                  {loading === plan.id ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : active ? (
-                    'Plano atual'
-                  ) : plan.id === 'free' ? (
-                    'Mudar para Free'
-                  ) : (
-                    `Escolher ${plan.name}`
-                  )}
-                </Button>
+                {plan.paid ? (
+                  <Button
+                    className="w-full h-11"
+                    variant={active ? 'outline' : plan.highlight ? 'default' : 'secondary'}
+                    disabled={active}
+                    onClick={() => openPremiumWhatsApp(plan.name)}
+                  >
+                    {active ? 'Plano atual' : (
+                      <span className="inline-flex items-center gap-2">
+                        <MessageCircle className="h-4 w-4" /> Contactar WhatsApp · {plan.name}
+                      </span>
+                    )}
+                  </Button>
+                ) : (
+                  <Button
+                    className="w-full h-11"
+                    variant={active ? 'outline' : 'secondary'}
+                    disabled={active || loading === 'free'}
+                    onClick={chooseFree}
+                  >
+                    {loading === 'free' ? <Loader2 className="h-4 w-4 animate-spin" /> : active ? 'Plano atual' : 'Mudar para Free'}
+                  </Button>
+                )}
               </CardContent>
             </Card>
           );
@@ -188,7 +238,7 @@ export default function Subscription() {
           <Card className="border-primary/40 shadow-none bg-primary/5">
             <CardContent className="py-4 space-y-3 text-center">
               <p className="text-sm text-muted-foreground">
-                Cria conta grátis para escolheres um plano e desbloqueares vantagens.
+                Cria conta grátis primeiro — depois contacta-nos no WhatsApp para ativar Plus/Premium.
               </p>
               <Button className="w-full h-11" onClick={() => setShowLogin(true)}>
                 Registar / Entrar
@@ -198,8 +248,7 @@ export default function Subscription() {
         )}
 
         <p className="text-[11px] text-muted-foreground leading-relaxed pb-4">
-          Nesta fase o pagamento é registado como pendente para ativação manual / integração futura de gateway.
-          Ao selecionar um plano pago, aceitas os Termos relativos a subscrições. Podes voltar ao Free a qualquer momento.
+          Pagamentos e ativação são tratados manualmente via WhatsApp. Ao pedir um plano pago, aceitas os Termos relativos a subscrições.
         </p>
         <SiteFooter />
       </div>
