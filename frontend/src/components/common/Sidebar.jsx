@@ -4,6 +4,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
 import { detectUserDistrict } from '@/utils/geocoding';
+import { fetchAds } from '@/services/ads';
+import AdCard from '@/components/ads/AdCard';
+import SiteFooter from '@/components/common/SiteFooter';
 
 const DISTRICTS = [
   'Aveiro', 'Beja', 'Braga', 'Bragança', 'Castelo Branco', 'Coimbra',
@@ -11,10 +14,11 @@ const DISTRICTS = [
   'Porto', 'Santarém', 'Setúbal', 'Viana do Castelo', 'Vila Real', 'Viseu', 'Açores', 'Madeira'
 ].sort();
 
-export default function Sidebar({ selectedDistricts = [], onDistrictsChange }) {
+export default function Sidebar({ selectedDistricts = [], onDistrictsChange, hideAds = false }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [detectedDistrict, setDetectedDistrict] = useState(null);
   const [isDetecting, setIsDetecting] = useState(false);
+  const [sidebarAds, setSidebarAds] = useState([]);
 
   useEffect(() => {
     // Auto-detect district on mount if no districts selected
@@ -22,6 +26,23 @@ export default function Sidebar({ selectedDistricts = [], onDistrictsChange }) {
       detectDistrict();
     }
   }, []);
+
+  useEffect(() => {
+    if (hideAds) {
+      setSidebarAds([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const ads = await fetchAds({ placement: 'sidebar', districts: selectedDistricts, limit: 3 });
+        if (!cancelled) setSidebarAds(ads);
+      } catch {
+        if (!cancelled) setSidebarAds([]);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [selectedDistricts, hideAds]);
 
   const detectDistrict = async () => {
     setIsDetecting(true);
@@ -183,34 +204,23 @@ export default function Sidebar({ selectedDistricts = [], onDistrictsChange }) {
         </CardContent>
       </Card>
 
-      {/* Publicidade Widget */}
-      <Card className="bg-card border-border min-h-[200px] flex flex-col items-center justify-center">
-        <CardContent className="py-8 text-center space-y-2">
-          <p className="text-[10px] font-extrabold text-muted-foreground tracking-widest uppercase">
-            PUBLICIDADE
-          </p>
-          <p className="text-xs text-muted-foreground">Espaço publicitário disponível</p>
-        </CardContent>
-      </Card>
+      {/* Publicidade */}
+      <div className="space-y-3">
+        {sidebarAds.length > 0 ? (
+          sidebarAds.map((ad) => <AdCard key={ad.id} ad={ad} compact />)
+        ) : (
+          <Card className="bg-card border-border min-h-[160px] flex flex-col items-center justify-center">
+            <CardContent className="py-8 text-center space-y-2">
+              <p className="text-[10px] font-extrabold text-muted-foreground tracking-widest uppercase">
+                PUBLICIDADE
+              </p>
+              <p className="text-xs text-muted-foreground">Espaço publicitário disponível</p>
+            </CardContent>
+          </Card>
+        )}
+      </div>
 
-      {/* Rodapé */}
-      <Card className="bg-card border-border">
-        <CardContent className="py-6 text-center space-y-3">
-          <div className="flex items-center justify-center gap-2">
-            <div className="bg-primary text-primary-foreground rounded-md px-2 py-1 font-extrabold text-xs brand-logo">
-              OP
-            </div>
-            <span className="text-sm font-extrabold text-foreground brand-logo">OPSTOP</span>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Alertas de trânsito em tempo real.
-          </p>
-          <p className="text-[11px] text-muted-foreground">
-            © 2025 OPSTOP
-          </p>
-        </CardContent>
-      </Card>
-
+      <SiteFooter className="rounded-2xl border border-border overflow-hidden" />
     </aside>
   );
 }

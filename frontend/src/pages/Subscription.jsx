@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/hooks/useAuth';
 import api from '@/config/api';
+import SiteFooter from '@/components/common/SiteFooter';
+import LoginModal from '@/components/common/LoginModal';
 
 const PLANS = [
   {
@@ -55,24 +57,24 @@ const PLANS = [
 
 export default function Subscription() {
   const navigate = useNavigate();
-  const { user, checkAuth } = useAuth();
+  const { user, checkAuth, loading: authLoading } = useAuth();
   const [current, setCurrent] = useState('free');
   const [loading, setLoading] = useState(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [showLogin, setShowLogin] = useState(false);
 
   useEffect(() => {
-    if (!user) {
-      navigate('/login');
-      return;
+    if (authLoading) return;
+    if (user) {
+      const status = (user.subscription_status || 'free').toLowerCase();
+      setCurrent(status);
     }
-    const status = (user.subscription_status || 'free').toLowerCase();
-    setCurrent(status);
-  }, [user, navigate]);
+  }, [user, authLoading]);
 
   const choosePlan = async (planId) => {
     if (!user) {
-      navigate('/login');
+      setShowLogin(true);
       return;
     }
     setError('');
@@ -182,11 +184,34 @@ export default function Subscription() {
           );
         })}
 
-        <p className="text-[11px] text-muted-foreground leading-relaxed pb-6">
+        {!user && !authLoading && (
+          <Card className="border-primary/40 shadow-none bg-primary/5">
+            <CardContent className="py-4 space-y-3 text-center">
+              <p className="text-sm text-muted-foreground">
+                Cria conta grátis para escolheres um plano e desbloqueares vantagens.
+              </p>
+              <Button className="w-full h-11" onClick={() => setShowLogin(true)}>
+                Registar / Entrar
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        <p className="text-[11px] text-muted-foreground leading-relaxed pb-4">
           Nesta fase o pagamento é registado como pendente para ativação manual / integração futura de gateway.
           Ao selecionar um plano pago, aceitas os Termos relativos a subscrições. Podes voltar ao Free a qualquer momento.
         </p>
+        <SiteFooter />
       </div>
+
+      <LoginModal
+        open={showLogin}
+        onOpenChange={setShowLogin}
+        onSuccess={async () => {
+          await checkAuth?.();
+          setShowLogin(false);
+        }}
+      />
     </div>
   );
 }

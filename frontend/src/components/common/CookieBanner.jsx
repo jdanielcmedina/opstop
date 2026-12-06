@@ -6,6 +6,13 @@ import TermsModal from './TermsModal';
 
 const COOKIE_CONSENT_KEY = 'opstop-cookie-consent';
 const COOKIE_PREFS_KEY = 'opstop-cookie-prefs';
+const OPEN_EVENT = 'opstop-open-cookies';
+
+export function openCookiePreferences() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(OPEN_EVENT));
+  }
+}
 
 export default function CookieBanner() {
   const [showBanner, setShowBanner] = useState(false);
@@ -20,6 +27,29 @@ export default function CookieBanner() {
       const t = setTimeout(() => setShowBanner(true), 400);
       return () => clearTimeout(t);
     }
+    try {
+      const prefs = JSON.parse(localStorage.getItem(COOKIE_PREFS_KEY) || '{}');
+      setAnalytics(!!prefs.analytics);
+      setMarketing(!!prefs.marketing);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  useEffect(() => {
+    const open = () => {
+      try {
+        const prefs = JSON.parse(localStorage.getItem(COOKIE_PREFS_KEY) || '{}');
+        setAnalytics(!!prefs.analytics);
+        setMarketing(!!prefs.marketing);
+      } catch {
+        /* ignore */
+      }
+      setShowDetails(true);
+      setShowBanner(true);
+    };
+    window.addEventListener(OPEN_EVENT, open);
+    return () => window.removeEventListener(OPEN_EVENT, open);
   }, []);
 
   const persist = (status, prefs) => {

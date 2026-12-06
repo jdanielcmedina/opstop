@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Loader2, Shield, Trash2, Users, Flag, FileText, Ban, CheckCircle2, XCircle,
-  History, AlertTriangle, Pencil, Save, X,
+  History, AlertTriangle, Pencil, Save, X, Megaphone,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,6 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/hooks/useAuth';
 import api, { API_BASE_URL } from '@/config/api';
 import { AGE_BRACKETS, DISTRICTS, GENDERS, VEHICLE_TYPES } from '@/utils/profileOptions';
+import AdsAdminPanel from '@/components/ads/AdsAdminPanel';
 
 function isStaff(user) {
   const role = (user?.role || '').toLowerCase();
@@ -234,13 +235,20 @@ export default function Admin() {
         {error && <div className="text-sm text-destructive border border-destructive/30 rounded-lg p-3">{String(error)}</div>}
 
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-5' : 'grid-cols-4'} h-auto`}>
+          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-6' : 'grid-cols-4'} h-auto`}>
             {isAdmin && <TabsTrigger value="users" className="text-xs"><Users className="h-3.5 w-3.5 mr-1" />Users</TabsTrigger>}
+            {isAdmin && <TabsTrigger value="ads" className="text-xs"><Megaphone className="h-3.5 w-3.5 mr-1" />Ads</TabsTrigger>}
             <TabsTrigger value="moderation" className="text-xs"><AlertTriangle className="h-3.5 w-3.5 mr-1" />Moderação</TabsTrigger>
             <TabsTrigger value="reports" className="text-xs"><Flag className="h-3.5 w-3.5 mr-1" />Denúncias</TabsTrigger>
             <TabsTrigger value="posts" className="text-xs"><FileText className="h-3.5 w-3.5 mr-1" />Posts</TabsTrigger>
             <TabsTrigger value="logs" className="text-xs"><History className="h-3.5 w-3.5 mr-1" />Logs</TabsTrigger>
           </TabsList>
+
+          {isAdmin && (
+            <TabsContent value="ads" className="mt-4">
+              <AdsAdminPanel />
+            </TabsContent>
+          )}
 
           {isAdmin && (
             <TabsContent value="users" className="space-y-3 mt-4">

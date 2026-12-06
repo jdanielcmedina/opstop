@@ -23,9 +23,13 @@ import Sidebar from '@/components/common/Sidebar';
 import Header from '@/components/common/Header';
 import ProfileModal from '@/components/profile/ProfileModal';
 import LoginModal from '@/components/common/LoginModal';
+import SiteFooter from '@/components/common/SiteFooter';
+import ConversionNudge, { RegisterIncentiveBanner } from '@/components/common/ConversionNudge';
+import AdCard from '@/components/ads/AdCard';
 import { useAuth } from '@/hooks/useAuth';
 import { getPosts, getReactions, getCommentCount, getTopComments } from '@/services/posts';
 import { saveFavoriteDistricts } from '@/services/userPreferences';
+import { fetchAds } from '@/services/ads';
 import { calculateDistance } from '@/utils/distance';
 import api from '@/config/api';
 import { storage } from '@/utils/storage';
@@ -34,9 +38,9 @@ import { toggleReaction } from '@/services/reactions';
 export default function Home() {
   const { user, userProfile, loading: authLoading, logout, checkAuth } = useAuth();
   
-  // Load preferences from localStorage
+  // Load preferences from localStorage — always open on feed (map only after user toggle)
   const prefs = storage.getPreferences() || {};
-  const [view, setView] = useState(prefs.view || 'feed');
+  const [view, setView] = useState('feed');
   const [filter, setFilter] = useState(prefs.filter || 'all');
   const [posts, setPosts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -44,6 +48,7 @@ export default function Home() {
   const [reactionsMap, setReactionsMap] = useState({});
   const [authorsReputation, setAuthorsReputation] = useState({});
   const [selectedDistricts, setSelectedDistricts] = useState(prefs.selectedDistricts || []);
+  const [feedAds, setFeedAds] = useState([]);
   
   // Advanced filters
   const [sortBy, setSortBy] = useState(prefs.sortBy || 'recent');
@@ -74,6 +79,35 @@ export default function Home() {
       saveFavoriteDistricts(user.id, selectedDistricts);
     }
   }, [view, filter, selectedDistricts, sortBy, user]);
+
+  useEffect(() => {
+    // One-time migration: previous sessions may have persisted map as default
+    const current = storage.getPreferences() || {};
+    if (current.view === 'map') {
+      storage.setPreferences({ ...current, view: 'feed' });
+    }
+  }, []);
+
+  const subscriptionPlan = (userProfile?.subscription_status || user?.subscription_status || 'free').toLowerCase();
+  const hideAds = subscriptionPlan === 'premium' || subscriptionPlan === 'pro';
+
+  useEffect(() => {
+    if (!user || hideAds) {
+      setFeedAds([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const ads = await fetchAds({ placement: 'feed', districts: selectedDistricts, limit: 6 });
+        if (!cancelled) setFeedAds(ads);
+      } catch {
+        if (!cancelled) setFeedAds([]);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user, selectedDistricts, hideAds]);
+
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedMapPost, setSelectedMapPost] = useState(null);
   const [userLocation, setUserLocation] = useState(null);
@@ -358,6 +392,19 @@ export default function Home() {
     return sorted;
   }, [posts, filter, sortBy, userLocation]);
 
+  const feedItems = useMemo(() => {
+    const items = [];
+    let adIndex = 0;
+    filteredAndSortedPosts.forEach((post, index) => {
+      items.push({ type: 'post', post });
+      if (feedAds.length > 0 && (index + 1) % 4 === 0) {
+        items.push({ type: 'ad', ad: feedAds[adIndex % feedAds.length], key: `ad-${adIndex}` });
+        adIndex += 1;
+      }
+    });
+    return items;
+  }, [filteredAndSortedPosts, feedAds]);
+
   return (
     <div className="min-h-screen bg-background flex flex-col w-full max-w-full overflow-x-hidden">
       {/* Header (only for authenticated users) */}
@@ -420,14 +467,21 @@ export default function Home() {
                   </p>
                   <Button
                     onClick={() => setShowLoginModal(true)}
-                    className="h-12 px-8 bg-primary text-primary-foreground hover:bg-primary/90 text-base font-semibold"
+                    className="h-12 px-8 bg-primary text-white hover:bg-primary/90 text-base font-semibold"
                   >
-                    Entrar ou registar
+                    Entrar ou registar grátis
                   </Button>
                   <p className="text-xs text-muted-foreground">
                     Acesso por magic link · sem password · app instalável no telemóvel
                   </p>
+                  <p className="text-xs text-primary/90 font-medium">
+                    +2.000 condutores já usam a OPSTOP para evitar surpresas na estrada
+                  </p>
                 </div>
+              </section>
+
+              <section className="max-w-3xl mx-auto px-4 sm:px-6 pb-4">
+                <RegisterIncentiveBanner onRegister={() => setShowLoginModal(true)} />
               </section>
 
               <section className="max-w-3xl mx-auto px-4 sm:px-6 py-12 space-y-8">
@@ -497,19 +551,27 @@ export default function Home() {
                   <h2 className="text-xl font-bold text-foreground">Pronto a conduzir com mais informação?</h2>
                   <p className="text-sm text-muted-foreground max-w-md mx-auto">
                     Cria conta em menos de um minuto. O link de acesso chega ao teu email.
+                    Depois podes evoluir para Premium e tirar mais partido do mapa e alertas.
                   </p>
-                  <Button
-                    onClick={() => setShowLoginModal(true)}
-                    className="h-12 px-8 bg-primary text-primary-foreground hover:bg-primary/90 font-semibold"
-                  >
-                    Começar agora
-                  </Button>
+                  <div className="flex flex-col sm:flex-row gap-2 justify-center">
+                    <Button
+                      onClick={() => setShowLoginModal(true)}
+                      className="h-12 px-8 bg-primary text-white hover:bg-primary/90 font-semibold"
+                    >
+                      Começar agora
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="h-12 px-6"
+                      onClick={() => { window.location.href = '/subscription'; }}
+                    >
+                      Ver Premium
+                    </Button>
+                  </div>
                 </div>
               </section>
 
-              <footer className="border-t border-border/40 py-8 text-center text-xs text-muted-foreground px-4">
-                OPSTOP · alertas comunitários de trânsito em Portugal
-              </footer>
+              <SiteFooter />
             </div>
           </div>
         ) : (
@@ -559,11 +621,12 @@ export default function Home() {
                       ) : (
                         <div className="space-y-5 md:space-y-6 pb-20 sm:pb-24 lg:pb-8">
                           <AnimatePresence>
-                            {filteredAndSortedPosts.map((post) => {
+                            {feedItems.map((item) => {
+                              if (item.type === 'ad') {
+                                return <AdCard key={item.key} ad={item.ad} />;
+                              }
+                              const post = item.post;
                               const postId = String(post.id || post.$id);
-                              // reactionsMap is always initialized with backend data in loadPosts
-                              // Use reactionsMap if it exists (has latest state including optimistic updates)
-                              // Fallback to post.reactions if reactionsMap doesn't have this postId yet
                               const postReactions = reactionsMap[postId] || post.reactions || { counts: { like: 0, dislike: 0 }, userReaction: null };
                               
                               return (
@@ -584,13 +647,15 @@ export default function Home() {
                                 currentUser={user || userProfile}
                                 onDelete={handleDeletePost}
                                 onCommentAdded={async () => {
-                                  // Reload posts to get updated comment count
                                   await loadPosts();
                                 }}
                               />
                             );
                             })}
                           </AnimatePresence>
+                          <div className="lg:hidden pt-4">
+                            <SiteFooter />
+                          </div>
                         </div>
                       )}
                     </div>
@@ -600,6 +665,7 @@ export default function Home() {
                       <Sidebar
                         selectedDistricts={selectedDistricts}
                         onDistrictsChange={setSelectedDistricts}
+                        hideAds={hideAds}
                       />
                     </div>
                   </div>
@@ -626,7 +692,9 @@ export default function Home() {
         )}
       </main>
 
-      {/* FAB (only for authenticated users) */}
+      <ConversionNudge user={user} userProfile={userProfile} />
+
+      {/* FAB (only for authenticated users) — plain button avoids size padding clipping the + */}
       {!authLoading && user && (
         <motion.div
           className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 safe-area-bottom"
@@ -635,13 +703,14 @@ export default function Home() {
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
         >
-          <Button
+          <button
+            type="button"
             onClick={() => setShowCreateModal(true)}
-            size="lg"
-            className="h-14 w-14 rounded-full bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/30"
+            aria-label="Criar publicação"
+            className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-white shadow-lg shadow-primary/30 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Plus className="h-6 w-6" />
-          </Button>
+            <Plus className="h-7 w-7 stroke-[2.5] text-white" stroke="currentColor" />
+          </button>
         </motion.div>
       )}
 
