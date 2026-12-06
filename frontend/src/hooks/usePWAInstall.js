@@ -1,73 +1,92 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+
+const DISMISS_KEY = 'pwa-install-dismissed';
+const DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
+
+function detectPlatform() {
+  if (typeof navigator === 'undefined') {
+    return { isIOS: false, isAndroid: false, isMobile: false, isStandalone: false };
+  }
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const isMobile = isIOS || isAndroid || /Mobile/i.test(ua);
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    window.navigator.standalone === true ||
+    document.referrer.includes('android-app://');
+  return { isIOS, isAndroid, isMobile, isStandalone };
+}
 
 export function usePWAInstall() {
-  const [isInstallable, setIsInstallable] = useState(false);
-  const [isInstalled, setIsInstalled] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState(null);
-  const [isIOS, setIsIOS] = useState(false);
-  const [isStandalone, setIsStandalone] = useState(false);
+  const [platform, setPlatform] = useState(() => detectPlatform());
+  const [dismissed, setDismissed] = useState(true); // start true to avoid flash
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    // Check if running on iOS
-    const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-    setIsIOS(iOS);
+    const p = detectPlatform();
+    setPlatform(p);
 
-    // Check if app is already installed (standalone mode)
-    const standalone = window.matchMedia('(display-mode: standalone)').matches ||
-                      window.navigator.standalone ||
-                      document.referrer.includes('android-app://');
-    setIsStandalone(standalone);
-    setIsInstalled(standalone);
+    const raw = localStorage.getItem(DISMISS_KEY);
+    const recentlyDismissed = raw && Date.now() - parseInt(raw, 10) < DISMISS_MS;
+    setDismissed(!!recentlyDismissed);
 
-    // Check if already dismissed
-    const dismissed = localStorage.getItem('pwa-install-dismissed');
-    if (dismissed && Date.now() - parseInt(dismissed) < 7 * 24 * 60 * 60 * 1000) {
-      setIsInstallable(false);
-      return;
-    }
-
-    // For Android/Chrome - listen for beforeinstallprompt
     const handleBeforeInstallPrompt = (e) => {
       e.preventDefault();
       setDeferredPrompt(e);
-      setIsInstallable(true);
+    };
+    const handleInstalled = () => {
+      setDeferredPrompt(null);
+      setPlatform((prev) => ({ ...prev, isStandalone: true }));
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-
-    // For iOS - show install banner if not installed and not dismissed
-    if (iOS && !standalone && !dismissed) {
-      setIsInstallable(true);
-    }
+    window.addEventListener('appinstalled', handleInstalled);
+    setReady(true);
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleInstalled);
     };
   }, []);
 
-  const install = async () => {
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      if (outcome === 'accepted') {
-        setIsInstalled(true);
-        setIsInstallable(false);
-      }
-      setDeferredPrompt(null);
-    }
-  };
+  const isInstalled = platform.isStandalone;
+  // Show prompt on mobile browsers when not installed / not recently dismissed.
+  // Desktop: only when Chrome offers native install prompt.
+  const isInstallable =
+    ready &&
+    !isInstalled &&
+    !dismissed &&
+    (platform.isIOS || platform.isAndroid || !!deferredPrompt);
 
-  const dismiss = () => {
-    localStorage.setItem('pwa-install-dismissed', Date.now().toString());
-    setIsInstallable(false);
-  };
+  const install = useCallback(async () => {
+    if (!deferredPrompt) return { outcome: 'unavailable' };
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    setDeferredPrompt(null);
+    if (outcome === 'accepted') {
+      setPlatform((prev) => ({ ...prev, isStandalone: true }));
+    }
+    return { outcome };
+  }, [deferredPrompt]);
+
+  const dismiss = useCallback(() => {
+    localStorage.setItem(DISMISS_KEY, String(Date.now()));
+    setDismissed(true);
+  }, []);
 
   return {
     isInstallable,
     isInstalled,
-    isIOS,
-    isStandalone,
+    isIOS: platform.isIOS,
+    isAndroid: platform.isAndroid,
+    isMobile: platform.isMobile,
+    isStandalone: platform.isStandalone,
+    canNativeInstall: !!deferredPrompt,
+    ready,
     install,
-    dismiss
+    dismiss,
   };
 }
