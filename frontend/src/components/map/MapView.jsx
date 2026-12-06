@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { 
   Shield, 
   AlertTriangle, 
@@ -201,13 +200,15 @@ export default function MapView({ posts, selectedPost, onSelectPost, userLocatio
       </MapContainer>
 
       {userLocation && (
-        <Button
+        <button
+          type="button"
           onClick={goToUserLocation}
-          size="icon"
-          className="absolute bottom-6 right-4 z-[1000] h-12 w-12 rounded-full bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg"
+          aria-label="Centrar na minha localização"
+          title="Centrar na minha localização"
+          className="absolute bottom-24 right-4 sm:bottom-28 sm:right-6 z-[1000] inline-flex h-12 w-12 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-lg hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Navigation className="h-5 w-5" />
-        </Button>
+        </button>
       )}
 
       <div className="absolute top-4 right-4 z-[1000] bg-card/90 backdrop-blur-sm rounded-xl p-3 border border-border">
